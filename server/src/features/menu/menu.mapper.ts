@@ -1,4 +1,5 @@
 import type { Types } from 'mongoose';
+import { compactNutrition } from 'lib/constants/menuConstants';
 import { mediaUrl } from 'lib/media-url';
 import { fromMinor } from 'lib/money';
 import type { Pricing } from 'src/features/promotions/promotions.service';
@@ -61,6 +62,7 @@ export function toPublicMenuItem(row: MenuItemRow, pricing?: Pricing) {
     spiceLevel: row.spiceLevel ?? 0,
     badges: row.badges ?? [],
     calories: row.calories,
+    nutrition: compactNutrition(row.nutrition),
     prepTimeMinutes: row.prepTimeMinutes,
     isAvailable: row.isAvailable,
   };

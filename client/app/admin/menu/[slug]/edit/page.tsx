@@ -4,6 +4,7 @@ import { getConfig } from "@/config/loader";
 import { requireTeam } from "@/lib/auth/get-user";
 import { fetchAdminMenuItem, fetchMenuSummary } from "@/admin/lib/menu/api";
 import { MenuItemForm } from "@/admin/components/menu/MenuItemForm";
+import { nutritionSettings } from "@/lib/menu/nutrition";
 import QueryWrapper from "@/components/providers/query-wrapper";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -43,6 +44,7 @@ export default async function EditMenuItemPage({ params }: Props) {
         item={item}
         categories={categories}
         currency={config.menu.currency.primary.code}
+        nutrition={nutritionSettings(config.menu.nutrition)}
         initialCategoryId={
           categories.find((c) => c.slug === item.category.slug)?.id
         }

@@ -16,6 +16,8 @@ export const SECTION_VARIANTS = {
   gallery: ["masonry", "grid"],
   events: ["cards", "list"],
   contact: ["split", "simple"],
+  marquee: ["ribbon", "outline"],
+  photoReel: ["marquee", "polaroids"],
 } as const;
 
 export type SectionType = keyof typeof SECTION_VARIANTS;
@@ -368,6 +370,33 @@ const menu = obj({
     note: text.optional(),
   }),
   unavailableItems: z.enum(["hide", "show-sold-out"]),
+  /**
+   * Nutrition on the public menu. Every part is optional: what's left out uses the defaults
+   * in lib/menu/nutrition.ts (on, facts shown, 20 g protein, 500 kcal, 20 g carbs).
+   */
+  nutrition: obj({
+    enabled: z.boolean().optional(),
+    showFacts: z.boolean().optional(),
+    labels: obj({
+      highProtein: obj({
+        enabled: z.boolean().optional(),
+        minGrams: z.number().positive().max(200).optional(),
+        minShare: z
+          .number()
+          .gt(0)
+          .max(1, "Use a fraction: 0.3 means 30% of the calories")
+          .optional(),
+      }).optional(),
+      light: obj({
+        enabled: z.boolean().optional(),
+        maxCalories: z.number().int().positive().max(5000).optional(),
+      }).optional(),
+      lowCarb: obj({
+        enabled: z.boolean().optional(),
+        maxCarbs: z.number().positive().max(500).optional(),
+      }).optional(),
+    }).optional(),
+  }).optional(),
 });
 
 const hourRule = (

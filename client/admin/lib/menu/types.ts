@@ -1,3 +1,5 @@
+import type { Nutrition } from "@/lib/menu/nutrition";
+
 export type MenuVariant = {
   id: string;
   name: string;
@@ -48,6 +50,7 @@ export type AdminMenuItem = {
   spiceLevel: number;
   badges: string[];
   calories?: number;
+  nutrition?: Nutrition;
   prepTimeMinutes?: number;
   isAvailable: boolean;
   isActive: boolean;

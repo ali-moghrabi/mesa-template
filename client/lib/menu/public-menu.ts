@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { Nutrition } from "./nutrition";
 
 export const MENU_TAG = "menu";
 
@@ -49,6 +50,7 @@ export type PublicDish = {
   spiceLevel: number;
   badges: string[];
   calories?: number;
+  nutrition?: Nutrition;
   prepTimeMinutes?: number;
   isAvailable: boolean;
 };

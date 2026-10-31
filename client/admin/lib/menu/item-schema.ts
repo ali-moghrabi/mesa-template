@@ -1,5 +1,11 @@
 import { z } from "zod";
 import type { AdminMenuItem } from "./types";
+import {
+  compactNutrition,
+  MAX_GRAMS,
+  NUTRIENT_KEYS,
+  type NutrientKey,
+} from "@/lib/menu/nutrition";
 
 export const DIETARY_TAGS = [
   "vegetarian",
@@ -55,6 +61,23 @@ const money = z
   .min(0, "Can't be negative")
   .max(MAX_PRICE, "That's a lot. Check the amount")
   .refine(hasAtMostDecimals, `At most ${PRICE_DECIMALS} decimals`);
+
+const oneDecimal = (value: number) =>
+  Math.abs(value * 10 - Math.round(value * 10)) < 1e-6;
+
+const gramsField = z
+  .number()
+  .min(0, "Can't be negative")
+  .max(MAX_GRAMS, `${MAX_GRAMS} g at most`)
+  .refine(oneDecimal, "At most one decimal, like 12.5")
+  .optional();
+
+const nutritionSchema = z.object(
+  Object.fromEntries(NUTRIENT_KEYS.map((key) => [key, gramsField])) as Record<
+    NutrientKey,
+    typeof gramsField
+  >,
+);
 
 const shortName = z
   .string()
@@ -124,6 +147,7 @@ export const menuItemFormSchema = z
       .min(0)
       .max(5000, "5000 at most")
       .optional(),
+    nutrition: nutritionSchema,
     prepTimeMinutes: z
       .number()
       .int("Whole minutes")
@@ -139,6 +163,13 @@ export const menuItemFormSchema = z
 
     if (item.variants.length === 1)
       issue(["variants"], "Add a second size, or switch back to one price");
+
+    const { sugar, carbs } = item.nutrition;
+    if (sugar !== undefined && carbs !== undefined && sugar > carbs)
+      issue(
+        ["nutrition", "sugar"],
+        "Sugar is part of the carbs: it can't be more",
+      );
     item.variants.forEach((variant, i) => {
       if (
         item.variants.findIndex((other) => sameName(other.name, variant.name)) <
@@ -224,6 +255,7 @@ export const emptyMenuItem = (categoryId = ""): MenuItemFormValues => ({
   badges: [],
   spiceLevel: 0,
   calories: undefined,
+  nutrition: {},
   prepTimeMinutes: undefined,
   isActive: true,
   isAvailable: true,
@@ -269,6 +301,10 @@ export function toCreatePayload(values: MenuItemFormValues) {
     badges: values.badges,
     spiceLevel: values.spiceLevel,
     ...(values.calories !== undefined && { calories: values.calories }),
+    // left out when empty: on an update that clears what was there
+    ...(compactNutrition(values.nutrition) && {
+      nutrition: compactNutrition(values.nutrition),
+    }),
     ...(values.prepTimeMinutes !== undefined && {
       prepTimeMinutes: values.prepTimeMinutes,
     }),
@@ -335,6 +371,7 @@ export function toItemFormValues(
     ),
     spiceLevel: item.spiceLevel,
     calories: item.calories ?? undefined,
+    nutrition: { ...item.nutrition },
     prepTimeMinutes: item.prepTimeMinutes ?? undefined,
     isActive: item.isActive,
     isAvailable: item.isAvailable,

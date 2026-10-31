@@ -2,7 +2,9 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import {
   ALLERGENS,
+  compactNutrition,
   DIETARY_TAGS,
+  MAX_NUTRIENT_GRAMS,
   MAX_SPICE_LEVEL,
   MENU_BADGES,
   SLUG_PATTERN,
@@ -76,6 +78,30 @@ export class ModifierGroup {
 }
 export const ModifierGroupSchema = SchemaFactory.createForClass(ModifierGroup);
 
+const gramsPerServing = {
+  type: Number,
+  min: [0, "Can't be negative"],
+  max: [MAX_NUTRIENT_GRAMS, `${MAX_NUTRIENT_GRAMS} g at most`],
+};
+@Schema({ _id: false })
+export class Nutrition {
+  @Prop(gramsPerServing)
+  protein?: number;
+
+  @Prop(gramsPerServing)
+  carbs?: number;
+
+  @Prop(gramsPerServing)
+  fat?: number;
+
+  @Prop(gramsPerServing)
+  fiber?: number;
+
+  @Prop(gramsPerServing)
+  sugar?: number;
+}
+export const NutritionSchema = SchemaFactory.createForClass(Nutrition);
+
 @Schema({ collection: 'menu_items', timestamps: true })
 export class MenuItem {
   @Prop({ type: String, required: true, trim: true, maxlength: 80 })
@@ -136,6 +162,9 @@ export class MenuItem {
   @Prop({ type: Number, min: 0, max: 5000 })
   calories?: number;
 
+  @Prop({ type: NutritionSchema })
+  nutrition?: Nutrition;
+
   @Prop({ type: Number, min: 0, max: 240 })
   prepTimeMinutes?: number;
 
@@ -165,6 +194,18 @@ MenuItemSchema.pre('validate', function () {
   this.dietaryTags = [...new Set(this.dietaryTags)];
   this.allergens = [...new Set(this.allergens)];
   this.badges = [...new Set(this.badges)];
+
+  const nutrition = compactNutrition(this.nutrition);
+  if (!nutrition) this.set('nutrition', undefined);
+  else if (
+    nutrition.sugar !== undefined &&
+    nutrition.carbs !== undefined &&
+    nutrition.sugar > nutrition.carbs
+  )
+    this.invalidate(
+      'nutrition.sugar',
+      "Sugar is part of the carbs, so it can't be more",
+    );
 
   const { issues, price } = checkMenuItem({
     price: this.price,

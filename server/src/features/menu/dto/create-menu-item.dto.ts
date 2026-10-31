@@ -22,6 +22,7 @@ import {
 import {
   ALLERGENS,
   DIETARY_TAGS,
+  MAX_NUTRIENT_GRAMS,
   MAX_SPICE_LEVEL,
   MENU_BADGES,
   SLUG_PATTERN,
@@ -63,6 +64,35 @@ const Name = (max = 40) =>
     MinLength(1, { message: 'Give it a name' }),
     MaxLength(max),
   );
+
+const Grams = () =>
+  applyDecorators(
+    IsOptional(),
+    emptyToUndefined,
+    IsNumber(
+      { allowNaN: false, allowInfinity: false, maxDecimalPlaces: 1 },
+      { message: 'Use grams, with at most one decimal (12.5)' },
+    ),
+    Min(0),
+    Max(MAX_NUTRIENT_GRAMS),
+  );
+
+export class NutritionDto {
+  @Grams()
+  protein?: number;
+
+  @Grams()
+  carbs?: number;
+
+  @Grams()
+  fat?: number;
+
+  @Grams()
+  fiber?: number;
+
+  @Grams()
+  sugar?: number;
+}
 
 export class VariantDto {
   @IsOptional()
@@ -216,6 +246,12 @@ export class CreateMenuItemDto {
   @Min(0)
   @Max(5000)
   calories?: number;
+
+  @IsOptional()
+  @emptyToUndefined
+  @ValidateNested()
+  @Type(() => NutritionDto)
+  nutrition?: NutritionDto;
 
   @IsOptional()
   @emptyToUndefined

@@ -12,6 +12,7 @@ import {
   type PipelineStage,
   type Types,
 } from 'mongoose';
+import { compactNutrition } from 'lib/constants/menuConstants';
 import { mediaUrl } from 'lib/media-url';
 import { toMinor } from 'lib/money';
 import {
@@ -642,6 +643,7 @@ function itemFields(dto: CreateMenuItemDto) {
     spiceLevel: dto.spiceLevel,
     badges: dto.badges,
     calories: dto.calories,
+    nutrition: compactNutrition(dto.nutrition),
     prepTimeMinutes: dto.prepTimeMinutes,
     isActive: dto.isActive,
     isAvailable: dto.isAvailable,

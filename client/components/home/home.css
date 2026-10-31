@@ -1,0 +1,112 @@
+.marquee {
+  --duration: 40s;
+  --gap: 2rem;
+  display: flex;
+  overflow: hidden;
+  user-select: none;
+}
+.marquee-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 6%,
+    black 94%,
+    transparent
+  );
+}
+.marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--gap);
+  padding-right: var(--gap);
+  min-width: 100%;
+  justify-content: space-around;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marquee-group {
+    animation: marquee-scroll var(--duration) linear infinite;
+  }
+  .marquee-reverse .marquee-group {
+    animation-direction: reverse;
+  }
+  .marquee-pause:hover .marquee-group,
+  .marquee-pause:focus-within .marquee-group {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes marquee-scroll {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.marquee-word {
+  font-family: var(--font-hero), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  font-variation-settings: "opsz" 96;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.marquee-word-accent {
+  font-family: var(--font-hero-accent), "Iowan Old Style", Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+.marquee-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--stroke, var(--foreground, #1f1b16));
+}
+@supports not (-webkit-text-stroke: 1px black) {
+  .marquee-outline {
+    color: inherit;
+    opacity: 0.35;
+  }
+}
+
+.reel-photo {
+  transition:
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.6s;
+}
+.reel-photo:hover,
+.reel-photo:focus-visible {
+  transform: translateY(-6px) scale(1.02);
+}
+
+.polaroid {
+  transform: rotate(var(--tilt, 0deg)) translateY(var(--lift, 0px));
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.55s;
+}
+.polaroid:hover,
+.polaroid:focus-visible {
+  transform: rotate(0deg) translateY(-14px) scale(1.04);
+  z-index: 10;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .home-reveal {
+      animation: home-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+@keyframes home-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

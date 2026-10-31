@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleSlash,
   Clock,
+  Dumbbell,
   Eye,
   EyeOff,
   Flame,
@@ -32,6 +33,13 @@ import { fetchAdminMenuItem } from "@/admin/lib/menu/api";
 import { displayPrice, formatPrice, tagLabel } from "@/admin/lib/menu/format";
 import { SPICE_LEVELS } from "@/admin/lib/menu/item-schema";
 import { whenLabel } from "@/lib/promotions";
+import {
+  grams,
+  NUTRIENTS,
+  NUTRITION_LABELS,
+  nutritionLabels,
+  nutritionSettings,
+} from "@/lib/menu/nutrition";
 import {
   DEFAULT_FILTERS,
   MENU_PAGE_PATH,
@@ -300,6 +308,8 @@ export default async function MenuItemPage({ params }: Props) {
               {item.neighbors.position} of {item.neighbors.total}
             </Fact>
           </dl>
+
+          <NutritionFacts item={item} />
 
           <div className="mt-6 flex flex-wrap gap-2 lg:mt-auto lg:pt-6">
             {canManage && (
@@ -620,6 +630,44 @@ function Card({
       </header>
       {children}
     </section>
+  );
+}
+
+function NutritionFacts({ item }: { item: AdminMenuItemDetail }) {
+  const n = item.nutrition;
+  if (!n) return null;
+  const labels = nutritionLabels(
+    item,
+    nutritionSettings(getConfig().menu.nutrition),
+  );
+  return (
+    <div className="mt-3 rounded-2xl border border-border bg-card p-3.5 sm:p-4">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Dumbbell className="size-4" /> Nutrition per serving
+      </p>
+      <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+        {NUTRIENTS.filter(({ key }) => n[key] !== undefined).map(
+          ({ key, label }) => (
+            <div key={key} className="flex gap-1.5">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular-nums">{grams(n[key]!)}</dd>
+            </div>
+          ),
+        )}
+      </dl>
+      {labels.length > 0 && (
+        <p className="mt-2.5 flex flex-wrap gap-1.5">
+          {labels.map((label) => (
+            <span
+              key={label}
+              className="rounded-full bg-sky-500/12 px-2.5 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300"
+            >
+              {NUTRITION_LABELS[label]}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
   );
 }
 

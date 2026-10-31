@@ -33,6 +33,7 @@ import {
   CircleAlert,
   ClipboardPaste,
   CloudUpload,
+  Dumbbell,
   EyeOff,
   FileText,
   Flame,
@@ -96,6 +97,14 @@ import {
 } from "@/admin/lib/menu/params";
 import type { AdminMenuItem, MenuSummary } from "@/admin/lib/menu/types";
 import { Badges, DietIcons } from "./MenuClient";
+import {
+  caloriesMismatch,
+  DEFAULT_NUTRITION,
+  NUTRIENTS,
+  NUTRITION_LABELS,
+  nutritionLabels,
+  type NutritionSettings,
+} from "@/lib/menu/nutrition";
 
 type Category = MenuSummary["categories"][number];
 type Values = MenuItemFormValues;
@@ -106,14 +115,11 @@ type Props = {
   initialCategoryId?: string;
   categoriesError?: string;
   item?: AdminMenuItem;
+  nutrition?: NutritionSettings;
 };
 
 const PHOTO_MUTATION = ["menu", "photo-upload"] as const;
 
-/**
- * Number boxes store NaN while they're empty (see useNumberText). Validation sees "not filled in"
- * instead: optional fields pass, required ones say "Enter a price".
- */
 function withoutNaN<T>(value: T): T {
   if (typeof value === "number")
     return (Number.isNaN(value) ? undefined : value) as T;
@@ -129,7 +135,6 @@ function withoutNaN<T>(value: T): T {
   return value;
 }
 const itemResolver = zodResolver(menuItemFormSchema);
-/** A number the guest will see, or undefined while the box is empty */
 const filled = (n: number | undefined) =>
   typeof n === "number" && Number.isFinite(n) ? n : undefined;
 
@@ -148,6 +153,7 @@ export function MenuItemForm({
   initialCategoryId,
   categoriesError,
   item,
+  nutrition = DEFAULT_NUTRITION,
 }: Props) {
   const editing = item !== undefined;
   const router = useRouter();
@@ -315,6 +321,7 @@ export function MenuItemForm({
           <ChoicesSection control={control} currency={currency} />
           <DietSection control={control} />
           <DetailsSection control={control} />
+          <NutritionSection control={control} settings={nutrition} />
         </div>
       </div>
 
@@ -1246,6 +1253,101 @@ function DetailsSection({ control }: { control: Control<Values> }) {
   );
 }
 
+function NutritionSection({
+  control,
+  settings,
+}: {
+  control: Control<Values>;
+  settings: NutritionSettings;
+}) {
+  const calories = useWatch({ control, name: "calories" });
+  const values = useWatch({ control, name: "nutrition" });
+  const dish = {
+    calories: filled(calories),
+    nutrition: Object.fromEntries(
+      NUTRIENTS.map(({ key }) => [key, filled(values?.[key])]),
+    ),
+  };
+  const labels = nutritionLabels(dish, settings);
+  const mismatch = caloriesMismatch(dish);
+  const anyFilled = Object.values(dish.nutrition).some((v) => v !== undefined);
+
+  return (
+    <Section
+      icon={<Dumbbell className="size-4.5" />}
+      title="Nutrition"
+      description="Optional. Grams per serving, next to the calories above. Guests see them on the dish, and labels like “High protein” follow from them."
+    >
+      {!settings.enabled && (
+        <p className="rounded-xl bg-muted px-3.5 py-2.5 text-[13px] text-muted-foreground">
+          Nutrition is turned off for this site (menu.nutrition.enabled in the
+          config), so guests won&apos;t see these yet. You can still fill them
+          in.
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {NUTRIENTS.map(({ key, label }) => (
+          <Controller
+            key={key}
+            name={`nutrition.${key}`}
+            control={control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className="gap-2">
+                <FieldLabel htmlFor={`item-${key}`}>{label}</FieldLabel>
+                <NumberInput
+                  id={`item-${key}`}
+                  field={field}
+                  invalid={fieldState.invalid}
+                  suffix="g"
+                  decimals
+                />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        ))}
+      </div>
+
+      {mismatch !== undefined && (
+        <p className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[13px] text-amber-800 dark:text-amber-200">
+          <CircleAlert className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Protein, carbs and fat add up to about{" "}
+            <strong>{mismatch} kcal</strong>, but the calories say{" "}
+            {dish.calories}. Worth a second look for a typo.
+          </span>
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="text-muted-foreground">Labels guests will see:</span>
+        {labels.length > 0 ? (
+          labels.map((label) => (
+            <span
+              key={label}
+              className="inline-flex items-center rounded-full bg-sky-500/12 px-2.5 py-0.5 font-medium text-sky-700 dark:text-sky-300"
+            >
+              {NUTRITION_LABELS[label]}
+            </span>
+          ))
+        ) : (
+          <span className="text-muted-foreground">
+            {anyFilled || dish.calories !== undefined
+              ? "none for these numbers"
+              : "none yet"}
+          </span>
+        )}
+      </div>
+      <p className="text-[12px] text-muted-foreground">
+        High protein: {settings.labels.highProtein.minGrams} g or more (or{" "}
+        {Math.round(settings.labels.highProtein.minShare * 100)}% of the
+        calories) · Light: {settings.labels.light.maxCalories} kcal or less ·
+        Low carb: {settings.labels.lowCarb.maxCarbs} g carbs or less.
+      </p>
+    </Section>
+  );
+}
+
 type Picked = {
   url: string;
   originalBytes: number;
@@ -1795,14 +1897,16 @@ function NumberInput({
   invalid,
   suffix,
   placeholder,
+  decimals = false,
 }: {
   id: string;
   field: NumberField;
   invalid: boolean;
   suffix: string;
   placeholder?: string;
+  decimals?: boolean;
 }) {
-  const input = useNumberText(field, false);
+  const input = useNumberText(field, decimals);
   return (
     <div className="relative">
       <Input

@@ -152,6 +152,15 @@
           }
         },
         {
+          "id": "home-marquee",
+          "type": "marquee",
+          "variant": "ribbon",
+          "enabled": true,
+          "props": {
+            "speed": "normal"
+          }
+        },
+        {
           "id": "home-featured",
           "type": "menuPreview",
           "variant": "grid",
@@ -204,6 +213,19 @@
               "label": "Reserve now",
               "href": "/reservations"
             }
+          }
+        },
+        {
+          "id": "home-moments",
+          "type": "photoReel",
+          "variant": "polaroids",
+          "enabled": true,
+          "props": {
+            "eyebrow": "From our table",
+            "title": "A look *inside*",
+            "subtitle": "The food, the room and the people behind them.",
+            "limit": 14,
+            "instagram": true
           }
         },
         {
@@ -549,7 +571,16 @@
       "vatRate": 0.11,
       "note": "Prices exclude 11% VAT."
     },
-    "unavailableItems": "show-sold-out"
+    "unavailableItems": "show-sold-out",
+    "nutrition": {
+      "enabled": true,
+      "showFacts": true,
+      "labels": {
+        "highProtein": { "enabled": true, "minGrams": 20, "minShare": 0.3 },
+        "light": { "enabled": true, "maxCalories": 500 },
+        "lowCarb": { "enabled": true, "maxCarbs": 20 }
+      }
+    }
   },
   "business": {
     "legalName": "Mesa Kitchen LLC",

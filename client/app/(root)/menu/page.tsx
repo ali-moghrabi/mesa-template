@@ -7,6 +7,7 @@ import { z } from "zod";
 import { getConfig } from "@/config/loader";
 import { getOpeningHours } from "@/lib/opening-hours-server";
 import { getPublicMenu } from "@/lib/menu/public-menu";
+import { nutritionSettings } from "@/lib/menu/nutrition";
 import { MenuPageHeader } from "@/components/menu/MenuPageHeader";
 import { FullMenu } from "@/components/menu/FullMenu";
 import {
@@ -106,6 +107,7 @@ export default async function MenuPage() {
       : undefined);
 
   const categories = result.ok ? result.menu.categories : [];
+  const nutrition = nutritionSettings(config.menu.nutrition);
 
   const online = config.features?.onlineOrdering === true;
   const waNumber = config.features?.whatsappOrdering
@@ -149,6 +151,7 @@ export default async function MenuPage() {
                     : "show-sold-out"
                 }
                 pricingNote={pricingNote}
+                nutrition={nutrition}
               />
             </WhatsAppOrder>
           </QueryWrapper>
@@ -166,6 +169,7 @@ export default async function MenuPage() {
                   : "show-sold-out"
               }
               pricingNote={pricingNote}
+              nutrition={nutrition}
             />
           </QueryWrapper>
         )

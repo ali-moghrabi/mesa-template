@@ -39,6 +39,22 @@ export type MenuBadge = (typeof MENU_BADGES)[number];
 
 export const MAX_SPICE_LEVEL = 3;
 
+export const NUTRIENTS = ['protein', 'carbs', 'fat', 'fiber', 'sugar'] as const;
+export type Nutrient = (typeof NUTRIENTS)[number];
+export const MAX_NUTRIENT_GRAMS = 1000;
+
+export function compactNutrition(
+  nutrition?: Partial<Record<Nutrient, number | null | undefined>> | null,
+): Partial<Record<Nutrient, number>> | undefined {
+  if (!nutrition) return undefined;
+  const out: Partial<Record<Nutrient, number>> = {};
+  for (const key of NUTRIENTS) {
+    const value = nutrition[key];
+    if (typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export const WEEK_DAYS = [
   'monday',
   'tuesday',

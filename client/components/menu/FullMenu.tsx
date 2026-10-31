@@ -1,12 +1,23 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowRight,
   Clock,
+  Dumbbell,
+  Feather,
   Flame,
   Leaf,
+  LeafyGreen,
   LoaderCircle,
   Minus,
   Plus,
@@ -33,6 +44,16 @@ import { formatMoney, type CurrencyConfig } from "@/lib/menu/money";
 import { flyToCart, MAX_LINE_NOTE, MAX_LINE_QUANTITY } from "@/lib/cart";
 import { useMenuAdd } from "@/components/whatsapp/WhatsAppOrder";
 import type { PublicDish, PublicMenuCategory } from "@/lib/menu/public-menu";
+import {
+  DEFAULT_NUTRITION,
+  energyOf,
+  grams,
+  NUTRIENTS,
+  NUTRITION_LABELS,
+  nutritionLabels,
+  type NutritionLabel,
+  type NutritionSettings,
+} from "@/lib/menu/nutrition";
 
 export type FullMenuVariant = "tabs" | "list" | "grid";
 export type FullMenuOptions = {
@@ -50,6 +71,7 @@ type Props = {
   ordering: boolean;
   soldOut: "hide" | "show-sold-out";
   pricingNote?: string;
+  nutrition?: NutritionSettings;
 };
 
 type Diet = { tag: string; label: string; icon?: ReactNode };
@@ -72,6 +94,23 @@ const DIETS: Diet[] = [
   { tag: "kosher", label: "Kosher" },
 ];
 const SPICY = "spicy";
+
+const NUTRITION_FILTER = "nutrition:";
+
+const LABEL_ICONS: Record<NutritionLabel, ReactNode> = {
+  "high-protein": <Dumbbell className="size-3.5" />,
+  light: <Feather className="size-3.5" />,
+  "low-carb": <LeafyGreen className="size-3.5" />,
+};
+
+type NutritionContextValue = {
+  settings: NutritionSettings;
+  labelsOf: (dish: PublicDish) => NutritionLabel[];
+};
+const NutritionContext = createContext<NutritionContextValue>({
+  settings: DEFAULT_NUTRITION,
+  labelsOf: (dish) => nutritionLabels(dish, DEFAULT_NUTRITION),
+});
 
 const BADGES: Record<string, string> = {
   "chefs-pick": "Chef's pick",
@@ -135,7 +174,6 @@ const defaultOptions = (dish: PublicDish) =>
       .map((o) => o.id),
   );
 
-/** The dish someone came to see (from a link): a soft ring for a moment */
 const SPOTLIGHT =
   "outline-2 outline-offset-6 outline-transparent transition-[outline-color] duration-700 data-spotlight:outline-primary";
 
@@ -147,6 +185,7 @@ export function FullMenu({
   ordering,
   soldOut,
   pricingNote,
+  nutrition = DEFAULT_NUTRITION,
 }: Props) {
   const [query, setQuery] = useState("");
   const [diets, setDiets] = useState<ReadonlySet<string>>(new Set());
@@ -177,6 +216,19 @@ export function FullMenu({
   };
   const [active, setActive] = useState(categories[0]?.slug ?? "");
 
+  const nutritionContext = useMemo<NutritionContextValue>(() => {
+    const byDish = new Map<string, NutritionLabel[]>();
+    for (const category of categories)
+      for (const dish of category.items)
+        byDish.set(dish.id, nutritionLabels(dish, nutrition));
+    return {
+      settings: nutrition,
+      labelsOf: (dish) =>
+        byDish.get(dish.id) ?? nutritionLabels(dish, nutrition),
+    };
+  }, [categories, nutrition]);
+  const { labelsOf } = nutritionContext;
+
   const availableDiets = useMemo(() => {
     const tags = new Set(
       categories.flatMap((c) => c.items.flatMap((d) => d.dietaryTags)),
@@ -188,8 +240,18 @@ export function FullMenu({
         label: "Spicy",
         icon: <Flame className="size-3.5" />,
       });
+    const earned = new Set(
+      categories.flatMap((c) => c.items.flatMap((d) => labelsOf(d))),
+    );
+    for (const label of Object.keys(NUTRITION_LABELS) as NutritionLabel[])
+      if (earned.has(label))
+        list.push({
+          tag: NUTRITION_FILTER + label,
+          label: NUTRITION_LABELS[label],
+          icon: LABEL_ICONS[label],
+        });
     return list;
-  }, [categories]);
+  }, [categories, labelsOf]);
 
   const terms = normalize(query).split(/\s+/).filter(Boolean);
   const filtering = terms.length > 0 || diets.size > 0;
@@ -206,10 +268,15 @@ export function FullMenu({
           if (
             diet === SPICY
               ? dish.spiceLevel === 0
-              : !(
-                  dish.dietaryTags.includes(diet) ||
-                  (diet === "vegetarian" && dish.dietaryTags.includes("vegan"))
-                )
+              : diet.startsWith(NUTRITION_FILTER)
+                ? !labelsOf(dish).includes(
+                    diet.slice(NUTRITION_FILTER.length) as NutritionLabel,
+                  )
+                : !(
+                    dish.dietaryTags.includes(diet) ||
+                    (diet === "vegetarian" &&
+                      dish.dietaryTags.includes("vegan"))
+                  )
           )
             return false;
         }
@@ -371,289 +438,298 @@ export function FullMenu({
   );
 
   return (
-    <div className="overflow-x-clip px-(--pad) pb-24 [--pad:clamp(1.1rem,4vw,3.5rem)]">
-      <div
-        ref={bar}
-        className={cn(
-          "sticky top-(--nav-offset,4.5rem) z-30 -mx-(--pad) border-b border-foreground/10 bg-background px-(--pad)",
-          sidebar && "lg:hidden",
-        )}
-      >
-        <div className="mx-auto max-w-6xl">
-          <div
-            ref={nav}
-            role={paged ? "tablist" : undefined}
-            aria-label="Menu categories"
-            className={cn("-mx-(--pad) flex gap-1 px-(--pad) py-3", SCROLL_ROW)}
-          >
-            {shown.map((category) => {
-              const on = selected === category.slug;
-              return (
-                <button
-                  key={category.slug}
-                  type="button"
-                  data-tab={category.slug}
-                  role={paged ? "tab" : undefined}
-                  aria-selected={paged ? on : undefined}
-                  aria-current={!paged && on ? "true" : undefined}
-                  onClick={() => pick(category.slug)}
-                  className={cn(
-                    "relative inline-flex max-w-[min(17rem,72vw)] shrink-0 items-center rounded-full px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors",
-                    on
-                      ? "bg-foreground text-background"
-                      : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
-                  )}
-                >
-                  <span className="truncate">{category.name}</span>
-                  <span
+    <NutritionContext value={nutritionContext}>
+      <div className="overflow-x-clip px-(--pad) pb-24 [--pad:clamp(1.1rem,4vw,3.5rem)]">
+        <div
+          ref={bar}
+          className={cn(
+            "sticky top-(--nav-offset,4.5rem) z-30 -mx-(--pad) border-b border-foreground/10 bg-background px-(--pad)",
+            sidebar && "lg:hidden",
+          )}
+        >
+          <div className="mx-auto max-w-6xl">
+            <div
+              ref={nav}
+              role={paged ? "tablist" : undefined}
+              aria-label="Menu categories"
+              className={cn(
+                "-mx-(--pad) flex gap-1 px-(--pad) py-3",
+                SCROLL_ROW,
+              )}
+            >
+              {shown.map((category) => {
+                const on = selected === category.slug;
+                return (
+                  <button
+                    key={category.slug}
+                    type="button"
+                    data-tab={category.slug}
+                    role={paged ? "tab" : undefined}
+                    aria-selected={paged ? on : undefined}
+                    aria-current={!paged && on ? "true" : undefined}
+                    onClick={() => pick(category.slug)}
                     className={cn(
-                      "ml-1.5 shrink-0 text-xs tabular-nums",
-                      on ? "text-background/60" : "text-foreground/40",
+                      "relative inline-flex max-w-[min(17rem,72vw)] shrink-0 items-center rounded-full px-4 py-2 text-[15px] font-medium whitespace-nowrap transition-colors",
+                      on
+                        ? "bg-foreground text-background"
+                        : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground",
                     )}
                   >
-                    {category.items.length}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {(showSearch || showFilters || filtering) && (
-            <div className="flex flex-col gap-2.5 pb-3 sm:flex-row sm:items-center">
-              {showSearch && (
-                <SearchBox
-                  query={query}
-                  onChange={setQuery}
-                  className="sm:w-72"
-                />
-              )}
-              {showFilters && (
-                <DietFilters
-                  diets={availableDiets}
-                  selected={diets}
-                  onToggle={toggleDiet}
-                  className={cn(
-                    "-mx-(--pad) px-(--pad) sm:mx-0 sm:px-0 sm:mask-none",
-                    SCROLL_ROW,
-                  )}
-                />
-              )}
-              {count && <div className="sm:ml-auto">{count}</div>}
+                    <span className="truncate">{category.name}</span>
+                    <span
+                      className={cn(
+                        "ml-1.5 shrink-0 text-xs tabular-nums",
+                        on ? "text-background/60" : "text-foreground/40",
+                      )}
+                    >
+                      {category.items.length}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </div>
-      </div>
 
-      <div
-        className={cn(
-          "mx-auto max-w-6xl",
-          sidebar &&
-            "lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-16 xl:gap-20",
-        )}
-      >
-        {sidebar && (
-          <aside className="hidden lg:block">
-            <div className="sticky top-[calc(var(--nav-offset,4.5rem)+1.5rem)] max-h-[calc(100dvh-var(--nav-offset,4.5rem)-3rem)] overflow-y-auto pt-14 pb-6 scrollbar-thin">
-              {showSearch && <SearchBox query={query} onChange={setQuery} />}
-              <p className="mt-8 mb-2 text-xs font-semibold tracking-[0.16em] text-foreground/45 uppercase">
-                Categories
-              </p>
-              <nav aria-label="Menu categories">
-                <ul className="border-l border-foreground/10">
-                  {shown.map((category) => {
-                    const on = active === category.slug;
-                    return (
-                      <li key={category.slug}>
-                        <button
-                          type="button"
-                          onClick={() => jump(category.slug)}
-                          aria-current={on ? "true" : undefined}
-                          className={cn(
-                            "-ml-px flex w-full items-center justify-between gap-3 border-l-2 py-2 pr-2 pl-4 text-left text-[15px] transition-colors",
-                            on
-                              ? "border-primary font-semibold text-foreground"
-                              : "border-transparent text-foreground/60 hover:border-foreground/30 hover:text-foreground",
-                          )}
-                        >
-                          <span className="truncate">{category.name}</span>
-                          <span
-                            className={cn(
-                              "text-xs tabular-nums",
-                              on ? "text-primary" : "text-foreground/40",
-                            )}
-                          >
-                            {category.items.length}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-              {showFilters && (
-                <>
-                  <p className="mt-8 mb-2.5 text-xs font-semibold tracking-[0.16em] text-foreground/45 uppercase">
-                    Dietary
-                  </p>
+            {(showSearch || showFilters || filtering) && (
+              <div className="flex flex-col gap-2.5 pb-3 sm:flex-row sm:items-center">
+                {showSearch && (
+                  <SearchBox
+                    query={query}
+                    onChange={setQuery}
+                    className="sm:w-72"
+                  />
+                )}
+                {showFilters && (
                   <DietFilters
                     diets={availableDiets}
                     selected={diets}
                     onToggle={toggleDiet}
-                    className="flex-wrap"
+                    className={cn(
+                      "-mx-(--pad) px-(--pad) sm:mx-0 sm:px-0 sm:mask-none",
+                      SCROLL_ROW,
+                    )}
                   />
-                </>
-              )}
-              {count && <div className="mt-6">{count}</div>}
-            </div>
-          </aside>
-        )}
-
-        <div ref={content} className="min-w-0">
-          {visible.length === 0 ? (
-            <div className="flex flex-col items-center py-24 text-center">
-              <span className="grid size-14 place-items-center rounded-full bg-foreground/5 text-foreground/50">
-                <UtensilsCrossed className="size-6" />
-              </span>
-              <p className="mt-4 text-xl font-medium">
-                {filtering ? "Nothing matches" : "The menu is being prepared"}
-              </p>
-              <p className="mt-1 max-w-sm text-foreground/60">
-                {filtering
-                  ? "Try another word, or fewer filters."
-                  : "Come back soon, or give us a call to hear what's cooking today."}
-              </p>
-              {filtering && (
-                <button
-                  type="button"
-                  onClick={clear}
-                  className="mt-5 rounded-full border border-foreground/20 px-5 py-2.5 font-semibold transition-colors hover:bg-foreground/5"
-                >
-                  Show the whole menu
-                </button>
-              )}
-            </div>
-          ) : (
-            visible.map((category) => (
-              <section
-                key={category.slug}
-                id={category.slug}
-                data-slug={category.slug}
-                ref={(el) => {
-                  if (el) sections.current.set(category.slug, el);
-                  else sections.current.delete(category.slug);
-                }}
-                role={paged ? "tabpanel" : undefined}
-                aria-labelledby={`menu-${category.slug}`}
-                className={cn(
-                  "scroll-mt-[calc(var(--nav-height,4.5rem)+8.5rem)] pt-14 sm:pt-16",
-                  sidebar &&
-                    "lg:scroll-mt-[calc(var(--nav-height,4.5rem)+1rem)]",
-                  paged &&
-                    "transition duration-300 ease-out starting:translate-y-2 starting:opacity-0",
                 )}
-              >
-                {variant === "grid" ? (
-                  <>
-                    <CategoryHeader
-                      category={category}
-                      banner={options.showImages}
-                    />
-                    <ul className="mt-7 grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-3">
-                      {category.items.map((dish) => (
-                        <DishTile
-                          key={dish.id}
-                          dish={dish}
-                          currency={currency}
-                          ordering={ordering}
-                          showImage={options.showImages}
-                          onOpen={() => setOpenDish(dish)}
-                          onAdd={(el) => quickAdd(dish, el)}
-                          adding={addingId === dish.id}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                ) : variant === "list" ? (
-                  <>
-                    <CategoryHeader category={category} />
-                    <ul className="mt-2">
-                      {category.items.map((dish) => (
-                        <DishLine
-                          key={dish.id}
-                          dish={dish}
-                          currency={currency}
-                          ordering={ordering}
-                          showImage={options.showImages}
-                          onOpen={() => setOpenDish(dish)}
-                          onAdd={(el) => quickAdd(dish, el)}
-                          adding={addingId === dish.id}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <>
-                    <CategoryHeader category={category} />
-                    <ul className="mt-7 grid grid-cols-1 gap-4 min-[900px]:grid-cols-2">
-                      {category.items.map((dish) => (
-                        <DishRow
-                          key={dish.id}
-                          dish={dish}
-                          currency={currency}
-                          ordering={ordering}
-                          showImage={options.showImages}
-                          onOpen={() => setOpenDish(dish)}
-                          onAdd={(el) => quickAdd(dish, el)}
-                          adding={addingId === dish.id}
-                        />
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </section>
-            ))
-          )}
-
-          {next && (
-            <button
-              type="button"
-              onClick={() => select(next.slug)}
-              className="group mt-12 flex w-full items-center justify-between gap-4 rounded-[calc(var(--radius,0.75rem)*1.6)] border border-foreground/10 bg-foreground/3 px-6 py-5 text-left transition-colors hover:border-foreground/25 hover:bg-foreground/6"
-            >
-              <span>
-                <span className="block text-xs font-semibold tracking-[0.16em] text-foreground/50 uppercase">
-                  Next
-                </span>
-                <span className="mt-0.5 block text-xl font-medium tracking-tight">
-                  {next.name}
-                </span>
-              </span>
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:translate-x-1">
-                <ArrowRight className="size-5" />
-              </span>
-            </button>
-          )}
-
-          {pricingNote && visible.length > 0 && (
-            <p className="mt-16 border-t border-foreground/10 pt-6 text-center text-sm text-foreground/55">
-              {pricingNote}
-            </p>
-          )}
+                {count && <div className="sm:ml-auto">{count}</div>}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
 
-      {openDish && (
-        <DishSheet
-          key={openDish.id}
-          dish={openDish}
-          currency={currency}
-          ordering={ordering}
-          showAllergens={options.showAllergens}
-          showImage={options.showImages}
-          onClose={() => setOpenDish(null)}
-        />
-      )}
-    </div>
+        <div
+          className={cn(
+            "mx-auto max-w-6xl",
+            sidebar &&
+              "lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)] lg:gap-16 xl:gap-20",
+          )}
+        >
+          {sidebar && (
+            <aside className="hidden lg:block">
+              <div className="sticky top-[calc(var(--nav-offset,4.5rem)+1.5rem)] max-h-[calc(100dvh-var(--nav-offset,4.5rem)-3rem)] overflow-y-auto pt-14 pb-6 scrollbar-thin">
+                {showSearch && <SearchBox query={query} onChange={setQuery} />}
+                <p className="mt-8 mb-2 text-xs font-semibold tracking-[0.16em] text-foreground/45 uppercase">
+                  Categories
+                </p>
+                <nav aria-label="Menu categories">
+                  <ul className="border-l border-foreground/10">
+                    {shown.map((category) => {
+                      const on = active === category.slug;
+                      return (
+                        <li key={category.slug}>
+                          <button
+                            type="button"
+                            onClick={() => jump(category.slug)}
+                            aria-current={on ? "true" : undefined}
+                            className={cn(
+                              "-ml-px flex w-full items-center justify-between gap-3 border-l-2 py-2 pr-2 pl-4 text-left text-[15px] transition-colors",
+                              on
+                                ? "border-primary font-semibold text-foreground"
+                                : "border-transparent text-foreground/60 hover:border-foreground/30 hover:text-foreground",
+                            )}
+                          >
+                            <span className="truncate">{category.name}</span>
+                            <span
+                              className={cn(
+                                "text-xs tabular-nums",
+                                on ? "text-primary" : "text-foreground/40",
+                              )}
+                            >
+                              {category.items.length}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+                {showFilters && (
+                  <>
+                    <p className="mt-8 mb-2.5 text-xs font-semibold tracking-[0.16em] text-foreground/45 uppercase">
+                      {availableDiets.some((d) =>
+                        d.tag.startsWith(NUTRITION_FILTER),
+                      )
+                        ? "Diet & nutrition"
+                        : "Dietary"}
+                    </p>
+                    <DietFilters
+                      diets={availableDiets}
+                      selected={diets}
+                      onToggle={toggleDiet}
+                      className="flex-wrap"
+                    />
+                  </>
+                )}
+                {count && <div className="mt-6">{count}</div>}
+              </div>
+            </aside>
+          )}
+
+          <div ref={content} className="min-w-0">
+            {visible.length === 0 ? (
+              <div className="flex flex-col items-center py-24 text-center">
+                <span className="grid size-14 place-items-center rounded-full bg-foreground/5 text-foreground/50">
+                  <UtensilsCrossed className="size-6" />
+                </span>
+                <p className="mt-4 text-xl font-medium">
+                  {filtering ? "Nothing matches" : "The menu is being prepared"}
+                </p>
+                <p className="mt-1 max-w-sm text-foreground/60">
+                  {filtering
+                    ? "Try another word, or fewer filters."
+                    : "Come back soon, or give us a call to hear what's cooking today."}
+                </p>
+                {filtering && (
+                  <button
+                    type="button"
+                    onClick={clear}
+                    className="mt-5 rounded-full border border-foreground/20 px-5 py-2.5 font-semibold transition-colors hover:bg-foreground/5"
+                  >
+                    Show the whole menu
+                  </button>
+                )}
+              </div>
+            ) : (
+              visible.map((category) => (
+                <section
+                  key={category.slug}
+                  id={category.slug}
+                  data-slug={category.slug}
+                  ref={(el) => {
+                    if (el) sections.current.set(category.slug, el);
+                    else sections.current.delete(category.slug);
+                  }}
+                  role={paged ? "tabpanel" : undefined}
+                  aria-labelledby={`menu-${category.slug}`}
+                  className={cn(
+                    "scroll-mt-[calc(var(--nav-height,4.5rem)+8.5rem)] pt-14 sm:pt-16",
+                    sidebar &&
+                      "lg:scroll-mt-[calc(var(--nav-height,4.5rem)+1rem)]",
+                    paged &&
+                      "transition duration-300 ease-out starting:translate-y-2 starting:opacity-0",
+                  )}
+                >
+                  {variant === "grid" ? (
+                    <>
+                      <CategoryHeader
+                        category={category}
+                        banner={options.showImages}
+                      />
+                      <ul className="mt-7 grid grid-cols-1 gap-x-5 gap-y-9 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-3">
+                        {category.items.map((dish) => (
+                          <DishTile
+                            key={dish.id}
+                            dish={dish}
+                            currency={currency}
+                            ordering={ordering}
+                            showImage={options.showImages}
+                            onOpen={() => setOpenDish(dish)}
+                            onAdd={(el) => quickAdd(dish, el)}
+                            adding={addingId === dish.id}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  ) : variant === "list" ? (
+                    <>
+                      <CategoryHeader category={category} />
+                      <ul className="mt-2">
+                        {category.items.map((dish) => (
+                          <DishLine
+                            key={dish.id}
+                            dish={dish}
+                            currency={currency}
+                            ordering={ordering}
+                            showImage={options.showImages}
+                            onOpen={() => setOpenDish(dish)}
+                            onAdd={(el) => quickAdd(dish, el)}
+                            adding={addingId === dish.id}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <>
+                      <CategoryHeader category={category} />
+                      <ul className="mt-7 grid grid-cols-1 gap-4 min-[900px]:grid-cols-2">
+                        {category.items.map((dish) => (
+                          <DishRow
+                            key={dish.id}
+                            dish={dish}
+                            currency={currency}
+                            ordering={ordering}
+                            showImage={options.showImages}
+                            onOpen={() => setOpenDish(dish)}
+                            onAdd={(el) => quickAdd(dish, el)}
+                            adding={addingId === dish.id}
+                          />
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              ))
+            )}
+
+            {next && (
+              <button
+                type="button"
+                onClick={() => select(next.slug)}
+                className="group mt-12 flex w-full items-center justify-between gap-4 rounded-[calc(var(--radius,0.75rem)*1.6)] border border-foreground/10 bg-foreground/3 px-6 py-5 text-left transition-colors hover:border-foreground/25 hover:bg-foreground/6"
+              >
+                <span>
+                  <span className="block text-xs font-semibold tracking-[0.16em] text-foreground/50 uppercase">
+                    Next
+                  </span>
+                  <span className="mt-0.5 block text-xl font-medium tracking-tight">
+                    {next.name}
+                  </span>
+                </span>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-foreground text-background transition-transform group-hover:translate-x-1">
+                  <ArrowRight className="size-5" />
+                </span>
+              </button>
+            )}
+
+            {pricingNote && visible.length > 0 && (
+              <p className="mt-16 border-t border-foreground/10 pt-6 text-center text-sm text-foreground/55">
+                {pricingNote}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {openDish && (
+          <DishSheet
+            key={openDish.id}
+            dish={openDish}
+            currency={currency}
+            ordering={ordering}
+            showAllergens={options.showAllergens}
+            showImage={options.showImages}
+            onClose={() => setOpenDish(null)}
+          />
+        )}
+      </div>
+    </NutritionContext>
   );
 }
 
@@ -705,7 +781,7 @@ function DietFilters({
   return (
     <div
       role="group"
-      aria-label="Dietary filters"
+      aria-label="Dietary and nutrition filters"
       className={cn("flex gap-1.5", className)}
     >
       {diets.map((diet) => {
@@ -1046,10 +1122,13 @@ function DishTitle({ dish }: { dish: PublicDish }) {
 }
 
 function DishMarks({ dish, compact }: { dish: PublicDish; compact?: boolean }) {
+  const { labelsOf } = use(NutritionContext);
   const marks = DIETS.filter((d) => d.icon && dish.dietaryTags.includes(d.tag));
   const veganShown = dish.dietaryTags.includes("vegan");
   const visible = marks.filter((m) => !(veganShown && m.tag === "vegetarian"));
-  if (visible.length === 0 && dish.spiceLevel === 0) return null;
+  const labels = labelsOf(dish);
+  if (visible.length === 0 && dish.spiceLevel === 0 && labels.length === 0)
+    return null;
   return (
     <ul
       className={cn(
@@ -1063,6 +1142,16 @@ function DishMarks({ dish, compact }: { dish: PublicDish; compact?: boolean }) {
             {m.icon}
           </span>
           {m.label}
+        </li>
+      ))}
+      {labels.map((label) => (
+        <li key={label} className="inline-flex items-center gap-1">
+          <span className="text-sky-700 dark:text-sky-400">
+            {LABEL_ICONS[label]}
+          </span>
+          {label === "high-protein" && dish.nutrition?.protein !== undefined
+            ? `${grams(dish.nutrition.protein)} protein`
+            : NUTRITION_LABELS[label]}
         </li>
       ))}
       {dish.spiceLevel > 0 && (
@@ -1366,15 +1455,11 @@ function DishSheet({
 
             <DishMarks dish={dish} />
 
-            {(dish.calories != null || dish.prepTimeMinutes != null) && (
-              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground/60">
-                {dish.calories != null && <span>{dish.calories} kcal</span>}
-                {dish.prepTimeMinutes != null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="size-3.5" /> About {dish.prepTimeMinutes}{" "}
-                    min
-                  </span>
-                )}
+            <NutritionFacts dish={dish} />
+
+            {dish.prepTimeMinutes != null && (
+              <p className="mt-3 inline-flex items-center gap-1 text-sm text-foreground/60">
+                <Clock className="size-3.5" /> About {dish.prepTimeMinutes} min
               </p>
             )}
 
@@ -1656,6 +1741,104 @@ function DishSheet({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NutritionFacts({ dish }: { dish: PublicDish }) {
+  const { settings } = use(NutritionContext);
+  const n = dish.nutrition ?? {};
+  const kcal = dish.calories;
+  const facts = NUTRIENTS.filter(({ key }) => n[key] !== undefined);
+  const main = facts.filter(
+    ({ key }) => key === "protein" || key === "carbs" || key === "fat",
+  );
+  const extra = facts.filter(({ key }) => key === "fiber" || key === "sugar");
+
+  if (
+    !settings.enabled ||
+    !settings.showFacts ||
+    (main.length === 0 && extra.length === 0)
+  )
+    return kcal != null ? (
+      <p className="mt-3 text-sm text-foreground/60">{kcal} kcal</p>
+    ) : null;
+
+  const energy = energyOf(dish);
+  const share = (key: string, value: number) =>
+    energy && key !== "fiber" && key !== "sugar"
+      ? Math.min(1, (value * (key === "fat" ? 9 : 4)) / energy)
+      : undefined;
+
+  return (
+    <section aria-labelledby={`nutrition-${dish.id}`} className="mt-6">
+      <h3
+        id={`nutrition-${dish.id}`}
+        className="flex items-baseline justify-between text-[15px] font-semibold"
+      >
+        Nutrition
+        <span className="text-xs font-normal text-foreground/50">
+          {dish.variants.length > 0 ? "Per regular serving" : "Per serving"},
+          approx.
+        </span>
+      </h3>
+      <dl className="mt-3 grid grid-cols-4 gap-2">
+        {kcal != null && (
+          <div className="rounded-2xl bg-foreground/5 px-2 py-3 text-center">
+            <dt className="text-xs text-foreground/55">Calories</dt>
+            <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
+              {kcal}
+              <span className="ml-0.5 text-xs font-normal text-foreground/55">
+                kcal
+              </span>
+            </dd>
+          </div>
+        )}
+        {main.map(({ key, label }) => {
+          const value = n[key]!;
+          const part = share(key, value);
+          return (
+            <div
+              key={key}
+              className={cn(
+                "rounded-2xl px-2 py-3 text-center",
+                key === "protein" ? "bg-sky-500/10" : "bg-foreground/5",
+              )}
+            >
+              <dt className="text-xs text-foreground/55">{label}</dt>
+              <dd className="mt-0.5 text-lg leading-tight font-semibold tabular-nums">
+                {grams(value)}
+              </dd>
+              {part !== undefined && (
+                <div
+                  className="mx-auto mt-2 h-1 w-10 overflow-hidden rounded-full bg-foreground/10"
+                  title={`${Math.round(part * 100)}% of the calories`}
+                >
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      key === "protein" ? "bg-sky-500" : "bg-foreground/40",
+                    )}
+                    style={{ width: `${Math.round(part * 100)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </dl>
+      {extra.length > 0 && (
+        <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground/60">
+          {extra.map(({ key, label }) => (
+            <span key={key}>
+              {label}{" "}
+              <span className="font-medium text-foreground/80 tabular-nums">
+                {grams(n[key]!)}
+              </span>
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
   );
 }
 
