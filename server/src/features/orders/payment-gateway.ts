@@ -31,11 +31,18 @@ export type RefundRequest = {
   note: string;
 };
 
+export type WebhookRequest = {
+  headers: Record<string, string | string[] | undefined>;
+  rawBody: Buffer;
+  body: unknown;
+};
+
 export interface PaymentGateway {
   readonly enabled: boolean;
   start(input: StartPayment): Promise<GatewayPayment>;
   check(paymentId: string): Promise<GatewayPayment>;
   refund?(input: RefundRequest): Promise<{ id: string }>;
+  paymentIdFromWebhook?(request: WebhookRequest): string | null;
 }
 
 export const PAYMENT_GATEWAY = Symbol('PAYMENT_GATEWAY');

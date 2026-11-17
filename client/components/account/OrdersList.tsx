@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,11 +14,10 @@ import {
   RotateCw,
   ShoppingBag,
   Store,
-  UtensilsCrossed,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
-import { canOptimize, mediaSrc } from "@/admin/lib/menu/format";
+import { DishPhoto } from "@/components/common/DishPhoto";
 import { formatMoney, type CurrencyConfig } from "@/lib/menu/money";
 import { CART_KEY, CHECKOUT_ROUTE } from "@/lib/cart";
 import { loadMoreOrders, reorder } from "@/lib/actions/orders.actions";
@@ -363,24 +361,12 @@ function Thumbs({
   return (
     <div className={cn("flex shrink-0 -space-x-3", className)}>
       {shown.map((line, i) => {
-        const src = mediaSrc(line.image);
         return (
           <span
             key={i}
             className="relative size-11 overflow-hidden rounded-full bg-muted ring-2 ring-card"
           >
-            {src ? (
-              <Image
-                src={src}
-                alt=""
-                fill
-                sizes="44px"
-                unoptimized={!canOptimize(src)}
-                className="object-cover"
-              />
-            ) : (
-              <UtensilsCrossed className="absolute inset-0 m-auto size-4 text-foreground/30" />
-            )}
+            <DishPhoto image={line.image} sizes="44px" />
           </span>
         );
       })}

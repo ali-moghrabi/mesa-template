@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
@@ -18,11 +17,10 @@ import {
   Phone,
   RotateCw,
   Store,
-  UtensilsCrossed,
   XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { canOptimize, mediaSrc } from "@/admin/lib/menu/format";
+import { DishPhoto } from "@/components/common/DishPhoto";
 import { formatMoney, type CurrencyConfig } from "@/lib/menu/money";
 import { CART_KEY, CHECKOUT_ROUTE } from "@/lib/cart";
 import {
@@ -443,13 +441,11 @@ export function OrderReceipt({
           </div>
         </div>
 
-        {/* Items and totals */}
         <Card
           title={`${order.lines.reduce((n, l) => n + l.quantity, 0)} items`}
         >
           <ul className="divide-y divide-foreground/10">
             {order.lines.map((line, i) => {
-              const src = mediaSrc(line.image);
               const details = [
                 line.variantName,
                 ...line.options.map((o) => o.split(": ").pop()),
@@ -459,20 +455,13 @@ export function OrderReceipt({
               return (
                 <li key={i} className="flex gap-3 py-3 first:pt-0">
                   <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-foreground/6">
-                    {src ? (
-                      <Image
-                        src={src}
-                        alt=""
-                        fill
-                        // the photo is drawn wider than its square box (object-cover): a bigger, sharper file
-                        sizes="96px"
-                        quality={90}
-                        unoptimized={!canOptimize(src)}
-                        className="object-cover"
-                      />
-                    ) : (
-                      <UtensilsCrossed className="absolute inset-0 m-auto size-5 text-foreground/30" />
-                    )}
+                    {/* drawn wider than its square box (object-cover): a bigger, sharper file */}
+                    <DishPhoto
+                      image={line.image}
+                      sizes="96px"
+                      quality={90}
+                      iconClassName="size-5"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="leading-snug font-medium">

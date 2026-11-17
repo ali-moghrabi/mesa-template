@@ -7,10 +7,28 @@ import {
   type LoginAttemptDocument,
 } from 'src/schemas/login-attempt.schema';
 
-const MAX_FAILURES = 5;
-const WINDOW_MS = 15 * 60_000;
-const FIRST_LOCK_MS = 15 * 60_000;
-const LONGEST_LOCK_MS = 60 * 60_000;
+type Policy = {
+  name: 'ip' | 'account';
+  maxFailures: number;
+  windowMs: number;
+  firstLockMs: number;
+  longestLockMs: number;
+};
+
+const PER_IP: Policy = {
+  name: 'ip',
+  maxFailures: 5,
+  windowMs: 15 * 60_000,
+  firstLockMs: 15 * 60_000,
+  longestLockMs: 60 * 60_000,
+};
+const ACCOUNT_WIDE: Policy = {
+  name: 'account',
+  maxFailures: 50,
+  windowMs: 60 * 60_000,
+  firstLockMs: 15 * 60_000,
+  longestLockMs: 60 * 60_000,
+};
 const KEEP_MS = 24 * 60 * 60_000;
 
 type Row = {
@@ -29,25 +47,57 @@ export class LoginAttemptsService {
     private readonly model: Model<LoginAttemptDocument>,
   ) {}
 
-  async assertNotLocked(identifier: string): Promise<void> {
-    const row = await this.model
-      .findOne({ key: keyOf(identifier) }, { lockedUntil: 1 })
-      .lean<Pick<Row, 'lockedUntil'>>();
-    const until = row?.lockedUntil?.getTime() ?? 0;
+  async assertNotLocked(identifiers: string[], ip?: string): Promise<void> {
+    const keys = identifiers.flatMap((id) => [
+      keyOf(PER_IP, id, ip),
+      keyOf(ACCOUNT_WIDE, id),
+    ]);
+    const rows = await this.model
+      .find({ key: { $in: keys }, lockedUntil: { $gt: new Date() } })
+      .select({ lockedUntil: 1 })
+      .lean<Pick<Row, 'lockedUntil'>[]>();
+    const until = Math.max(
+      0,
+      ...rows.map((r) => r.lockedUntil?.getTime() ?? 0),
+    );
     if (until > Date.now()) throw lockedError(until);
   }
 
-  async recordFailure(identifier: string): Promise<void> {
-    const key = keyOf(identifier);
+  async recordFailure(identifiers: string[], ip?: string): Promise<void> {
+    await Promise.all(
+      identifiers.flatMap((id) => [
+        this.count(PER_IP, id, ip),
+        this.count(ACCOUNT_WIDE, id),
+      ]),
+    );
+  }
+
+  async clear(...identifiers: (string | undefined)[]): Promise<void> {
+    const subjects = identifiers.filter((v): v is string => !!v).map(subjectOf);
+    if (subjects.length)
+      await this.model.deleteMany({
+        $or: [{ subject: { $in: subjects } }, { key: { $in: subjects } }],
+      });
+  }
+
+  private async count(policy: Policy, identifier: string, ip?: string) {
+    const key = keyOf(policy, identifier, ip);
+    const subject = subjectOf(identifier);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + KEEP_MS);
     const row = await this.model.findOne({ key }).lean<Row>();
 
-    if (!row || now.getTime() - row.windowStart.getTime() > WINDOW_MS) {
+    if (!row || now.getTime() - row.windowStart.getTime() > policy.windowMs) {
       await this.model.updateOne(
         { key },
         {
-          $set: { failures: 1, windowStart: now, lockedUntil: null, expiresAt },
+          $set: {
+            subject,
+            failures: 1,
+            windowStart: now,
+            lockedUntil: null,
+            expiresAt,
+          },
           $setOnInsert: { locks: 0 },
         },
         { upsert: true },
@@ -62,11 +112,11 @@ export class LoginAttemptsService {
         { returnDocument: 'after' },
       )
       .lean<Row>();
-    if (!updated || updated.failures < MAX_FAILURES) return;
+    if (!updated || updated.failures < policy.maxFailures) return;
 
     const lockMs = Math.min(
-      FIRST_LOCK_MS * 2 ** (updated.locks ?? 0),
-      LONGEST_LOCK_MS,
+      policy.firstLockMs * 2 ** (updated.locks ?? 0),
+      policy.longestLockMs,
     );
     await this.model.updateOne(
       { key },
@@ -80,18 +130,20 @@ export class LoginAttemptsService {
       },
     );
     this.logger.warn(
-      `Sign-in locked for ${Math.round(lockMs / 60_000)} min after ${MAX_FAILURES} wrong passwords (key ${key.slice(0, 8)}…)`,
+      `Sign-in locked (${policy.name}) for ${Math.round(lockMs / 60_000)} min after ${policy.maxFailures} wrong passwords (subject ${subject.slice(0, 8)}…)`,
     );
-  }
-
-  async clear(...identifiers: (string | undefined)[]): Promise<void> {
-    const keys = identifiers.filter((v): v is string => !!v).map(keyOf);
-    if (keys.length) await this.model.deleteMany({ key: { $in: keys } });
   }
 }
 
-const keyOf = (identifier: string) =>
-  createHash('sha256').update(identifier.trim().toLowerCase()).digest('hex');
+const hash = (value: string) =>
+  createHash('sha256').update(value).digest('hex');
+
+const subjectOf = (identifier: string) => hash(identifier.trim().toLowerCase());
+
+const keyOf = (policy: Policy, identifier: string, ip?: string) =>
+  policy.name === 'ip'
+    ? hash(`ip|${(ip ?? 'unknown').trim()}|${identifier.trim().toLowerCase()}`)
+    : hash(`account|${identifier.trim().toLowerCase()}`);
 
 function lockedError(until: number) {
   const minutes = Math.max(1, Math.ceil((until - Date.now()) / 60_000));

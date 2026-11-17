@@ -6,16 +6,19 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import Image from "next/image";
+import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { RegisterUserForm, RegisterUserSchema } from "@/lib/schemas";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field";
 import { useMutation } from "@tanstack/react-query";
 import { registerUser } from "@/lib/actions/auth.actions";
 import { toast } from "../ui/toast";
+import { passwordStrength } from "@/lib/account";
+import { cn } from "@/lib/utils";
 
 type Props = {
   brandName: string;
@@ -46,6 +49,16 @@ const SignUpForm: React.FC<Props> = ({
     },
   });
 
+  const password = useWatch({ control: form.control, name: "password" });
+  const strength = passwordStrength(password);
+  const bar = [
+    "bg-red-500",
+    "bg-red-500",
+    "bg-amber-500",
+    "bg-emerald-500",
+    "bg-emerald-600",
+  ][strength.score];
+
   const { mutate: registerMutation, isPending } = useMutation({
     mutationFn: async (data: RegisterUserForm) => {
       setErrorMessage(null);
@@ -56,7 +69,9 @@ const SignUpForm: React.FC<Props> = ({
       setSignInDialogOpen(true);
 
       toast.add({
-        title: "Account Created Successfully!",
+        title: "Check your inbox",
+        description:
+          "We sent a link to verify your email. You can sign in now.",
         type: "success",
       });
 
@@ -120,7 +135,7 @@ const SignUpForm: React.FC<Props> = ({
                       id="firstName"
                       aria-invalid={fieldState.invalid}
                       placeholder="your first name"
-                      autoComplete="off"
+                      autoComplete="given-name"
                       className="h-11 border-neutral-300 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                     />
                     {fieldState.invalid && (
@@ -140,7 +155,7 @@ const SignUpForm: React.FC<Props> = ({
                       id="lastName"
                       aria-invalid={fieldState.invalid}
                       placeholder="your last name"
-                      autoComplete="off"
+                      autoComplete="family-name"
                       className="h-11 border-neutral-300 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                     />
                     {fieldState.invalid && (
@@ -162,7 +177,7 @@ const SignUpForm: React.FC<Props> = ({
                     id="username"
                     aria-invalid={fieldState.invalid}
                     placeholder="your username"
-                    autoComplete="off"
+                    autoComplete="username"
                     className="h-11 border-neutral-300 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                   />
                   {fieldState.invalid && (
@@ -183,7 +198,7 @@ const SignUpForm: React.FC<Props> = ({
                     id="email"
                     aria-invalid={fieldState.invalid}
                     placeholder="your email"
-                    autoComplete="off"
+                    autoComplete="email"
                     className="h-11 border-neutral-300 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                   />
                   {fieldState.invalid && (
@@ -205,7 +220,7 @@ const SignUpForm: React.FC<Props> = ({
                       type={showPassword ? "text" : "password"}
                       aria-invalid={fieldState.invalid}
                       placeholder="create a password"
-                      autoComplete="off"
+                      autoComplete="new-password"
                       className="h-11 border-neutral-300 pr-11 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                     />
 
@@ -224,8 +239,32 @@ const SignUpForm: React.FC<Props> = ({
                       )}
                     </button>
                   </div>
-                  {fieldState.invalid && (
+                  {fieldState.invalid ? (
                     <FieldError errors={[fieldState.error]} />
+                  ) : password ? (
+                    <div
+                      className="mt-1 flex items-center gap-2.5"
+                      aria-live="polite"
+                    >
+                      <div className="flex flex-1 gap-1">
+                        {[1, 2, 3, 4].map((step) => (
+                          <span
+                            key={step}
+                            className={cn(
+                              "h-1 flex-1 rounded-full transition-colors",
+                              strength.score >= step ? bar : "bg-foreground/10",
+                            )}
+                          />
+                        ))}
+                      </div>
+                      <span className="w-16 text-right text-xs font-medium text-muted-foreground">
+                        {strength.label}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      At least 8 characters. Longer is safer.
+                    </p>
                   )}
                 </Field>
               )}
@@ -233,19 +272,23 @@ const SignUpForm: React.FC<Props> = ({
 
             <p className="text-xs leading-relaxed text-muted-foreground">
               By creating an account, you agree to our{" "}
-              <button
-                type="button"
-                className="cursor-pointer font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+              <Link
+                href="/legal/terms"
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary"
               >
                 Terms of Service
-              </button>{" "}
+              </Link>{" "}
               and{" "}
-              <button
-                type="button"
-                className="cursor-pointer font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary"
+              <Link
+                href="/legal/privacy"
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-primary"
               >
                 Privacy Policy
-              </button>
+              </Link>
               .
             </p>
 

@@ -118,7 +118,7 @@ export class ReservationsService {
         phone?: string;
       }>();
     if (!user) throw new NotFoundException('Your account was not found');
-    const phone = dto.phone || user.phone?.trim() || '';
+    const phone = this.config.phone(dto.phone || user.phone);
     if (rules.requirePhone && !phone)
       throw formError({
         phone: 'Add a phone number so we can reach you about your table',

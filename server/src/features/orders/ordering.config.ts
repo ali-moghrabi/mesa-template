@@ -9,6 +9,7 @@ import {
   type OpeningHours,
 } from 'lib/opening-hours';
 import type { DeliveryArea, OrderingRules } from 'lib/ordering';
+import { callingCodeOf, normalizePhone } from 'lib/phone';
 import type { ReservationRules } from 'lib/reservations';
 import type { Env } from 'src/config/env';
 
@@ -21,6 +22,7 @@ export type SiteSettings = {
   newsletter: { enabled: boolean };
   brandName: string;
   configHours: OpeningHours | null;
+  callingCode?: string;
 };
 
 @Injectable()
@@ -60,6 +62,16 @@ export class OrderingConfig {
 
   contact(): ContactSettings {
     return this.settings().contact;
+  }
+
+  phone(raw: string | undefined | null): string {
+    const fromEnv: unknown = this.config.get('PHONE_COUNTRY_CODE', {
+      infer: true,
+    });
+    const code =
+      (typeof fromEnv === 'string' && fromEnv.trim()) ||
+      this.settings().callingCode;
+    return normalizePhone(raw, code);
   }
 }
 
@@ -267,5 +279,6 @@ function normalize(config: Json): SiteSettings {
     configHours: Array.isArray(business.hours)
       ? fromLegacyConfig(legacy)
       : null,
+    callingCode: callingCodeOf(str(business.phone)),
   };
 }

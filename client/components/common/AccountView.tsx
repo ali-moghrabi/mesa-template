@@ -54,6 +54,8 @@ import {
 import { toast } from "@/components/ui/toast";
 import { useSessionRefresh } from "@/hooks/use-session-refresh";
 import { cn } from "@/lib/utils";
+import { ORDERS_ROUTE } from "@/lib/checkout";
+import { MY_RESERVATIONS_ROUTE } from "@/lib/reservation-routes";
 import type { ApiResult } from "@/admin/lib/menu/api";
 import {
   deleteSchemaFor,
@@ -577,7 +579,8 @@ function ProfileSection({ account }: { account: Account }) {
               </span>
             </div>
             <FieldDescription>
-              Changing your email comes soon, with a check of the new address.
+              Need to use a different email? Contact us and we&apos;ll move your
+              account.
             </FieldDescription>
           </Field>
 
@@ -1115,13 +1118,13 @@ function ActivitySection({ features }: { features: Props["features"] }) {
       icon: CalendarDays,
       title: "Your reservations",
       text: "Upcoming tables and past visits.",
-      action: { label: "Book a table", href: "/reservations" },
+      action: { label: "See your bookings", href: MY_RESERVATIONS_ROUTE },
     },
     features.ordering && {
       icon: Receipt,
       title: "Your orders",
       text: "Track an order, or order a favourite again.",
-      action: { label: "See the menu", href: "/menu" },
+      action: { label: "See your orders", href: ORDERS_ROUTE },
     },
   ].filter(Boolean) as {
     icon: typeof Receipt;
@@ -1134,31 +1137,26 @@ function ActivitySection({ features }: { features: Props["features"] }) {
     <Section
       id="activity"
       title={features.reservations ? "Bookings & orders" : "Orders"}
-      description="Your history with us will live here."
+      description="Your tables and orders, past and upcoming."
     >
       <div className={cn("grid gap-3", tiles.length > 1 && "sm:grid-cols-2")}>
         {tiles.map((tile) => (
-          <div
+          <Link
             key={tile.title}
-            className="flex flex-col rounded-[calc(var(--radius,0.75rem)*1.3)] border border-dashed border-foreground/15 p-5"
+            href={tile.action.href}
+            className="group flex flex-col rounded-[calc(var(--radius,0.75rem)*1.3)] border border-foreground/12 p-5 transition-colors hover:border-foreground/25 hover:bg-foreground/3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <div className="flex items-start justify-between gap-3">
-              <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
-                <tile.icon className="size-5" />
-              </span>
-              <span className="rounded-full bg-foreground/6 px-2.5 py-1 text-xs font-semibold text-foreground/60">
-                Coming soon
-              </span>
-            </div>
-            <p className="mt-4 font-semibold">{tile.title}</p>
-            <p className="mt-0.5 text-sm text-foreground/60">{tile.text}</p>
-            <Link
-              href={tile.action.href}
-              className="mt-4 inline-flex items-center gap-1 self-start text-sm font-semibold text-primary underline-offset-4 hover:underline"
-            >
+            <span className="grid size-10 place-items-center rounded-full bg-primary/10 text-primary">
+              <tile.icon className="size-5" />
+            </span>
+            <span className="mt-4 font-semibold">{tile.title}</span>
+            <span className="mt-0.5 text-sm text-foreground/60">
+              {tile.text}
+            </span>
+            <span className="mt-4 inline-flex items-center gap-1 self-start text-sm font-semibold text-primary underline-offset-4 group-hover:underline">
               {tile.action.label} <ArrowUpRight className="size-4" />
-            </Link>
-          </div>
+            </span>
+          </Link>
         ))}
       </div>
     </Section>

@@ -45,6 +45,7 @@ export function DatePicker({
   trigger,
   triggerClassName,
   ariaLabel = "Choose a date",
+  isClosed,
 }: {
   value: string;
   onChange: (iso: string) => void;
@@ -53,6 +54,8 @@ export function DatePicker({
   trigger: ReactNode;
   triggerClassName?: string;
   ariaLabel?: string;
+  /** Days that can't be picked (the restaurant is closed) */
+  isClosed?: (iso: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(monthOf(value || min));
@@ -60,7 +63,8 @@ export function DatePicker({
   const grid = useRef<HTMLDivElement>(null);
   const start = useRef<HTMLButtonElement>(null);
 
-  const allowed = (iso: string) => iso >= min && (!max || iso <= max);
+  const allowed = (iso: string) =>
+    iso >= min && (!max || iso <= max) && !isClosed?.(iso);
   const firstMonth = monthOf(min);
   const lastMonth = max ? monthOf(max) : null;
 

@@ -14,6 +14,7 @@ import { User, type UserDocument } from 'src/schemas/user.schema';
 import type { UpdateAccountDto } from './dto/account.dto';
 import { passwordProblem } from 'lib/security/password-policy';
 import { MailService } from 'src/features/mail/mail.service';
+import { OrderingConfig } from 'src/features/orders/ordering.config';
 import { passwordNoticeEmail } from 'src/features/mail/templates';
 import {
   TwoFactorService,
@@ -84,6 +85,7 @@ export class AccountService {
     private readonly verification: EmailVerificationService,
     private readonly twoFactor: TwoFactorService,
     private readonly mail: MailService,
+    private readonly ordering: OrderingConfig,
   ) {}
 
   private readonly logger = new Logger(AccountService.name);
@@ -99,7 +101,7 @@ export class AccountService {
   }
 
   async update(userId: string, dto: UpdateAccountDto): Promise<Account> {
-    const phone = dto.phone?.trim() ?? '';
+    const phone = this.ordering.phone(dto.phone);
     const updated = await this.userModel
       .findOneAndUpdate(
         { _id: userId, isActive: { $ne: false } },

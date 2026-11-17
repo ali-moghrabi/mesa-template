@@ -84,7 +84,6 @@ export function Checkout({ info, currency, brandName }: Props) {
     (t) => info[t] !== null,
   );
 
-  // "Pay online": shown once a payment provider (Whish Pay) is connected and the site allows it
   const onlineAvailable = info.payments.online;
   const closed = info.open !== null && !info.open.open;
   const areas = info.delivery?.areas ?? [];
@@ -532,8 +531,10 @@ export function Checkout({ info, currency, brandName }: Props) {
                   icon={<Zap className="size-5" />}
                   title="As soon as possible"
                   text={
+                    // the full "Closed, opens tomorrow at 12:00" is in the notice above;
+                    // repeated here it was cut off mid-sentence
                     closed
-                      ? (info.open?.label ?? "Closed")
+                      ? "Closed right now"
                       : `${kind?.etaMinutes[0]}–${kind?.etaMinutes[1]} min`
                   }
                 />

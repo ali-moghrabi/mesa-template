@@ -13,7 +13,7 @@ function baseUrl(): string {
   const url = process.env.API_URL ?? process.env.NEXT_PUBLIC_API_URL;
   if (!url)
     throw new Error(
-      "Set API_URL or NEXT_PUBLIC_API_URL (e.g. http://localhost:4000/api/v1)",
+      "Set API_URL or NEXT_PUBLIC_API_URL (e.g. http://localhost:8000/api/v1)",
     );
   return url.replace(/\/+$/, "");
 }

@@ -1,98 +1,55 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# MESA API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+The restaurant API behind every MESA website (NestJS 11, MongoDB/Mongoose, S3 for photos).
+Each client runs their own copy with their own database and `SITE_CONFIG_PATH`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Run it locally
 
 ```bash
-$ npm install
+cp .env.example .env      # fill in MONGODB_URI, the secrets, S3 and MEDIA_BASE_URL
+npm install
+npm run start:dev         # http://localhost:8000/api/v1
+npm run create-admin      # the first admin account for the admin panel
 ```
 
-## Compile and run the project
+Health check: `GET /api/v1/health` (pings the database).
 
-```bash
-# development
-$ npm run start
+## Map
 
-# watch mode
-$ npm run start:dev
+| Where                                     | What                                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------------------- |
+| `src/features/auth`                       | Sign-up, sign-in (password, Google), sessions, refresh, password reset, lockouts |
+| `src/features/two-factor`                 | TOTP two-step sign-in, recovery codes, trusted devices                           |
+| `src/features/orders`                     | Checkout, orders, payments (gateway, webhook, reconciler), admin board, refunds  |
+| `src/features/reservations`               | Availability, bookings, admin                                                    |
+| `src/features/menu`, `promotions`, `cart` | The menu, sales, the guest's cart                                                |
+| `src/features/messages`, `newsletter`     | Contact form inbox, newsletter and campaigns                                     |
+| `src/features/mail`                       | SMTP sending and every email template                                            |
+| `lib/security`                            | Client IP, origin check, MFA policy, password policy, TOTP                       |
+| `src/config/env.ts`                       | Every environment variable, checked at start-up                                  |
 
-# production mode
-$ npm run start:prod
-```
+## Security in short
 
-## Run tests
+- Cookie JWTs (15 min access, 30-day refresh with rotation and reuse detection), helmet,
+  CORS limited to `CLIENT_ORIGIN`, an origin check on cookie requests, rate limits everywhere.
+- Wrong passwords lock an account per IP (5 tries) and account-wide (50 tries an hour).
+- The admin team signs in with two steps (`MFA_REQUIRED_ROLES`).
+- Orders are HMAC-signed (`ORDER_SIGNING_SECRET`); online payments are always re-read from
+  the provider before an order is marked paid.
 
-```bash
-# unit tests
-$ npm run test
+## Online payments
 
-# e2e tests
-$ npm run test:e2e
+`payment-gateway.ts` defines the provider interface; `NoPaymentGateway` (online payments
+off) is the default in `orders.module.ts`. A real provider implements `start`, `check`,
+`refund` and `paymentIdFromWebhook`, and its webhook URL is
+`https://<api>/api/v1/payments/webhook`. `PaymentReconciler` re-reads waiting payments every
+5 minutes as a safety net.
 
-# test coverage
-$ npm run test:cov
-```
+## Scripts
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+| Command                                | Does                              |
+| -------------------------------------- | --------------------------------- |
+| `npm run start:dev`                    | API with reload                   |
+| `npm run build` / `npm run start:prod` | Production build / run it         |
+| `npm run lint`                         | ESLint                            |
+| `npm run create-admin`                 | Create or promote the first admin |

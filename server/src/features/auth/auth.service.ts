@@ -29,6 +29,8 @@ import {
   REFRESH_TTL_SECONDS,
 } from 'lib/constants/authConstants';
 import { EmailVerificationService } from 'src/features/account/email-verification.service';
+import { MailService } from 'src/features/mail/mail.service';
+import { accountExistsEmail } from 'src/features/mail/templates';
 import { passwordProblem } from 'lib/security/password-policy';
 import { LoginAttemptsService } from './login-attempts.service';
 import {
@@ -87,20 +89,13 @@ export class AuthService {
     private readonly emailVerification: EmailVerificationService,
     private readonly loginAttempts: LoginAttemptsService,
     private readonly twoFactor: TwoFactorService,
+    private readonly mail: MailService,
   ) {}
 
   async registerNewUser(registerUserDto: RegisterUserDto) {
     const { firstName, lastName, password } = registerUserDto;
     const email = normalizeEmail(registerUserDto.email);
     const username = registerUserDto.username.toLowerCase();
-
-    const userExists = await this.userModel.exists({
-      $or: [{ email }, { username }],
-    });
-
-    if (userExists) {
-      throw new ConflictException('Email or username already exists');
-    }
 
     const weak = await passwordProblem(password, {
       email,
@@ -110,7 +105,25 @@ export class AuthService {
     });
     if (weak) throw new BadRequestException(weak);
 
+    // A taken username has to be said (the person must pick another one). A taken email is
+    // not: the answer is the same as for a new account, and the owner gets an email instead,
+    // so the form can't be used to find out who has an account here.
+    if (await this.userModel.exists({ username }))
+      throw new ConflictException({
+        statusCode: 409,
+        message: 'That username is taken. Try another one.',
+        errors: { username: 'That username is taken' },
+      });
+
     const hashed = await bcrypt.hash(password, 12);
+
+    const existing = await this.userModel
+      .findOne({ email }, { firstName: 1 })
+      .lean<{ firstName?: string }>();
+    if (existing) {
+      this.sendAccountExists(email, existing.firstName ?? '');
+      return;
+    }
 
     let userId: Types.ObjectId;
     try {
@@ -124,7 +137,12 @@ export class AuthService {
       userId = user._id;
     } catch (error) {
       if (isDuplicateKeyError(error)) {
-        throw new ConflictException('User already exists');
+        // Two sign-ups raced each other: the username is the only thing worth saying
+        if (await this.userModel.exists({ username }))
+          throw new ConflictException(
+            'That username is taken. Try another one.',
+          );
+        return;
       }
       this.logger.error(error);
       throw new InternalServerErrorException(
@@ -141,6 +159,22 @@ export class AuthService {
       );
   }
 
+  private sendAccountExists(email: string, firstName: string) {
+    const brand = this.mail.brand();
+    void this.mail
+      .send(
+        email,
+        accountExistsEmail(brand, {
+          firstName,
+          signInLink: brand.webUrl,
+          resetLink: `${brand.webUrl}/forgot-password`,
+        }),
+      )
+      .catch((error: unknown) =>
+        this.logger.warn(`"Account exists" email failed: ${String(error)}`),
+      );
+  }
+
   async login(
     loginDto: LoginUserDto,
     meta: RequestMeta,
@@ -148,7 +182,7 @@ export class AuthService {
   ): Promise<SignInResult> {
     try {
       const identifier = loginDto.identifier.trim();
-      await this.loginAttempts.assertNotLocked(identifier);
+      await this.loginAttempts.assertNotLocked([identifier], meta.ip);
 
       const user = await this.userModel
         .findOne(
@@ -161,7 +195,8 @@ export class AuthService {
       // The lock also counts per account, so trying the email and then the username doesn't
       // give a guesser twice the tries
       const accountKey = user ? `account:${String(user._id)}` : null;
-      if (accountKey) await this.loginAttempts.assertNotLocked(accountKey);
+      if (accountKey)
+        await this.loginAttempts.assertNotLocked([accountKey], meta.ip);
 
       const match = await bcrypt.compare(
         loginDto.password,
@@ -169,10 +204,10 @@ export class AuthService {
       );
 
       if (!user || !match) {
-        await Promise.all([
-          this.loginAttempts.recordFailure(identifier),
-          accountKey && this.loginAttempts.recordFailure(accountKey),
-        ]);
+        await this.loginAttempts.recordFailure(
+          accountKey ? [identifier, accountKey] : [identifier],
+          meta.ip,
+        );
         throw new UnauthorizedException('Invalid credentials');
       }
 
@@ -244,10 +279,6 @@ export class AuthService {
       );
     }
 
-    // Google proves this person owns the email. If the account's email was never verified,
-    // whoever made it may not be them: someone can sign up with another person's address and
-    // wait for them to arrive with Google. So that password and its sessions are dropped, and
-    // only the real owner (through Google) keeps access.
     const unverified = !existing.isEmailVerified;
     await this.userModel.updateOne(
       { _id: existing._id },
@@ -266,9 +297,6 @@ export class AuthService {
     if (unverified)
       await Promise.all([
         this.sessionModel.deleteMany({ userId: existing._id }),
-        // whatever two-step sign-in the squatter set up goes too, with their half-done
-        // sign-ins and trusted browsers: the real owner starts clean (and sets it up again
-        // at this sign-in if their role requires it)
         this.twoFactor.reset(existing._id),
       ]);
     this.logger.log(

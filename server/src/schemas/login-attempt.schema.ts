@@ -8,6 +8,9 @@ export class LoginAttempt {
   @Prop({ type: String, required: true, unique: true })
   key!: string;
 
+  @Prop({ type: String, index: true })
+  subject?: string;
+
   @Prop({ type: Number, default: 0 })
   failures!: number;
 

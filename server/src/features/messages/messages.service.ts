@@ -110,10 +110,11 @@ export class MessagesService {
     const links = (dto.message.match(/https?:\/\/|www\./gi) ?? []).length;
     const spam = links >= 3 || /\[url=|<a\s+href/i.test(dto.message);
 
+    const phone = this.config.phone(dto.phone);
     const created = await this.messageModel.create({
       name: dto.name,
       email,
-      phone: dto.phone ?? '',
+      phone,
       subject,
       body: dto.message,
       folder: spam ? 'spam' : 'inbox',
@@ -127,7 +128,7 @@ export class MessagesService {
           contactNotificationEmail(brand, {
             message: this.summary(created.toObject() as MessageRow),
             body: dto.message,
-            phone: dto.phone ?? '',
+            phone,
             link: `${brand.webUrl}/admin/messages?message=${created._id.toString()}`,
           }),
           {

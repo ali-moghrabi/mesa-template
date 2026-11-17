@@ -78,7 +78,7 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  const port = config.get('PORT', { infer: true }) ?? 8000;
+  const port = config.get('PORT', { infer: true });
   await app.listen(port, '0.0.0.0');
   new Logger('Bootstrap').log(
     `API ready on port ${port}${isProd ? '' : ' (development)'}`,

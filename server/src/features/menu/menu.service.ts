@@ -32,6 +32,7 @@ import {
   type MenuCategoryDocument,
 } from 'src/schemas/category.schema';
 import { MenuItem, type MenuItemDocument } from 'src/schemas/item.schema';
+import { Order, type OrderDocument } from 'src/schemas/order.schema';
 import {
   PromotionsService,
   type Pricing,
@@ -127,7 +128,22 @@ export class MenuService {
     private readonly categoryModel: Model<MenuCategoryDocument>,
     private readonly media: MediaService,
     private readonly promotions: PromotionsService,
+    @InjectModel(Order.name)
+    private readonly orderModel: Model<OrderDocument>,
   ) {}
+
+  private async unusedByOrders(
+    keys: (string | undefined | null)[],
+  ): Promise<string[]> {
+    const wanted = [...new Set(keys.filter((k): k is string => !!k))];
+    if (wanted.length === 0) return [];
+    const used = new Set(
+      await this.orderModel.distinct('lines.image', {
+        'lines.image': { $in: wanted },
+      }),
+    );
+    return wanted.filter((k) => !used.has(k));
+  }
 
   async createItem(dto: CreateMenuItemDto): Promise<AdminMenuItem> {
     const category = await this.categoryModel
@@ -255,7 +271,9 @@ export class MenuService {
 
     if (dto.image) void this.media.deleteQuietly(dto.image);
     if (oldImage && oldImage !== doc.image && oldImage.startsWith('menu/')) {
-      void this.media.deleteQuietly(oldImage);
+      void this.unusedByOrders([oldImage])
+        .then(([unused]) => this.media.deleteQuietly(unused))
+        .catch(() => undefined);
     }
 
     const row: MenuItemRow = {
@@ -284,7 +302,7 @@ export class MenuService {
       _id: { $in: dishes.map((d) => d._id) },
     });
     const photosDeleted = await this.media.deleteManyQuietly(
-      dishes.map((d) => d.image),
+      await this.unusedByOrders(dishes.map((d) => d.image)),
     );
 
     return { deleted: deletedCount, photosDeleted };

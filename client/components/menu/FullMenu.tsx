@@ -504,8 +504,8 @@ export function FullMenu({
                     selected={diets}
                     onToggle={toggleDiet}
                     className={cn(
-                      "-mx-(--pad) px-(--pad) sm:mx-0 sm:px-0 sm:mask-none",
                       SCROLL_ROW,
+                      "-mx-(--pad) px-(--pad) sm:mx-0 sm:pr-12 sm:pl-0 sm:mask-[linear-gradient(to_right,black_calc(100%-3rem),transparent)]",
                     )}
                   />
                 )}

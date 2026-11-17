@@ -111,7 +111,7 @@ const SignInForm: React.FC<{
                   id="identifier"
                   aria-invalid={fieldState.invalid}
                   placeholder="enter email or username"
-                  autoComplete="off"
+                  autoComplete="username"
                   className="h-11 border-neutral-300 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                 />
                 {fieldState.invalid && (
@@ -143,7 +143,7 @@ const SignInForm: React.FC<{
                     type={showPassword ? "text" : "password"}
                     aria-invalid={fieldState.invalid}
                     placeholder="create a password"
-                    autoComplete="off"
+                    autoComplete="current-password"
                     className="h-11 border-neutral-300 pr-11 transition placeholder:text-neutral-500 hover:border-neutral-500 focus-visible:ring-1 focus-visible:ring-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400 dark:focus-visible:ring-neutral-300"
                   />
 

@@ -47,11 +47,7 @@ export async function registerUser(data: RegisterUserForm) {
     }
   } catch (error) {
     console.error(error);
-    if (axios.isAxiosError(error)) {
-      throw new Error(error.response?.data.message || "Something went wrong");
-    } else if (error instanceof Error) {
-      throw new Error("Something went wrong");
-    }
+    throw new Error(messageOf(error, "Something went wrong"));
   }
 }
 
@@ -138,10 +134,6 @@ export async function logoutUser() {
     }
   } catch (error) {
     console.error(error);
-    if (axios.isAxiosError(error)) {
-      throw new Error(error.response?.data.message || "Something went wrong");
-    } else if (error instanceof Error) {
-      throw new Error("Something went wrong");
-    }
+    throw new Error(messageOf(error, "Something went wrong"));
   }
 }

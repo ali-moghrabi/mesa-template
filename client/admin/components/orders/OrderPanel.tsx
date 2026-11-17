@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -49,7 +48,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { canOptimize, mediaSrc } from "@/admin/lib/menu/format";
+import { DishPhoto } from "@/components/common/DishPhoto";
 import { formatMoney } from "@/lib/menu/money";
 import type { PublicDish, PublicMenuCategory } from "@/lib/menu/public-menu";
 import type { OrderStatus } from "@/lib/checkout";
@@ -728,21 +727,13 @@ function CustomerCard({
 }
 
 function Thumb({ src }: { src?: string }) {
-  const url = mediaSrc(src);
   return (
     <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-      {url ? (
-        <Image
-          src={url}
-          alt=""
-          fill
-          sizes="44px"
-          unoptimized={!canOptimize(url)}
-          className="object-cover"
-        />
-      ) : (
-        <UtensilsCrossed className="absolute inset-0 m-auto size-4 text-muted-foreground" />
-      )}
+      <DishPhoto
+        image={src}
+        sizes="44px"
+        iconClassName="text-muted-foreground"
+      />
     </span>
   );
 }

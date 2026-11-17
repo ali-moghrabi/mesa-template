@@ -13,10 +13,12 @@ import {
 import { AccountService } from './account.service';
 import { EmailVerificationService } from './email-verification.service';
 import { TwoFactorModule } from '../two-factor/two-factor.module';
+import { OrdersModule } from '../orders/orders.module';
 
 @Module({
   imports: [
     TwoFactorModule,
+    OrdersModule,
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Session.name, schema: SessionSchema },

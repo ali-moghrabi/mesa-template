@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RESERVATIONS_ROUTE } from "@/lib/reservation-routes";
+import { addDays, shiftsOn, type OpeningHours } from "@/lib/opening-hours";
 import { cn } from "@/lib/utils";
 import { DatePicker, dayLabel } from "./DatePicker";
 
@@ -20,6 +21,8 @@ type BookingBarProps = {
   minPartySize?: number;
   advanceDays?: number;
   timezone?: string;
+  /** With the hours, closed days can't be picked and the bar starts on the next open day */
+  hours?: OpeningHours | null;
   action?: string;
   className?: string;
 };
@@ -55,6 +58,7 @@ export function BookingBar({
   minPartySize = 1,
   advanceDays = 30,
   timezone,
+  hours,
   action = RESERVATIONS_ROUTE,
   className,
 }: BookingBarProps) {
@@ -77,8 +81,22 @@ export function BookingBar({
   const guests = (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`;
   const items = sizes.map((n) => ({ value: String(n), label: guests(n) }));
 
+  const isClosed = hours
+    ? (iso: string) =>
+        shiftsOn(hours, iso, addDays(iso, 0).day).shifts.length === 0
+    : undefined;
+  // Today, or the first day after it that the restaurant opens
+  const firstOpen = (() => {
+    if (!today || !isClosed) return today;
+    for (let i = 0; i <= advanceDays; i++) {
+      const { date } = addDays(today, i);
+      if (!isClosed(date)) return date;
+    }
+    return today;
+  })();
+
   const [picked, setPicked] = useState<string | null>(null);
-  const date = picked ?? today;
+  const date = picked ?? firstOpen;
   const [party, setParty] = useState(
     String(Math.min(Math.max(2, min), maxPartySize)),
   );
@@ -101,6 +119,7 @@ export function BookingBar({
           onChange={setPicked}
           min={today}
           max={lastDay || undefined}
+          isClosed={isClosed}
           ariaLabel={`Date: ${dayLabel(date, today)}. Change the date`}
           triggerClassName={FIELD}
           trigger={

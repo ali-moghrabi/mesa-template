@@ -4,7 +4,7 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(8000),
   MONGODB_URI: z
     .string()
     .refine(
@@ -48,6 +48,10 @@ const envSchema = z.object({
   API_PUBLIC_URL: z.string().optional(),
   ORDER_SIGNING_SECRET: z.string().optional(),
   SITE_CONFIG_PATH: z.string().optional(),
+  PHONE_COUNTRY_CODE: z
+    .string()
+    .regex(/^(\+?\d{1,3})?$/, 'A country calling code, like 961')
+    .optional(),
   ONBOARDING_ENABLED: z.enum(['true', 'false']).optional(),
   ONBOARDING_NOTIFY_EMAIL: z.email().optional(),
   ONBOARDING_WHATSAPP_PHONE: z.string().optional(),

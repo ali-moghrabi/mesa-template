@@ -40,6 +40,7 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 2_678_400,
   },
   experimental: {
+    agentUpgrade: "security",
     serverActions: { bodySizeLimit: "16mb" },
     proxyClientMaxBodySize: "16mb",
   },

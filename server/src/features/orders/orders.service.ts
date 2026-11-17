@@ -414,7 +414,8 @@ export class OrdersService {
       }>();
     if (!user) throw new NotFoundException('Your account was not found');
 
-    // Only one unpaid online order at a time: an earlier one is abandoned now
+    const phone = this.ordering.phone(dto.phone) || dto.phone;
+
     await this.abandonUnpaid(owner);
 
     const id = new Types.ObjectId();
@@ -452,7 +453,7 @@ export class OrdersService {
       currency: rules.currency,
       customer: {
         name: `${user.firstName} ${user.lastName}`.trim(),
-        phone: dto.phone,
+        phone,
         email: user.email,
       },
       address,
@@ -488,7 +489,7 @@ export class OrdersService {
     if (!user.phone)
       await this.userModel.updateOne(
         { _id: owner, phone: { $in: [null, ''] } },
-        { $set: { phone: dto.phone } },
+        { $set: { phone } },
       );
 
     if (!online) {
@@ -672,6 +673,40 @@ export class OrdersService {
       return;
     }
     await this.applyPayment(order, payment);
+  }
+
+  /**
+   * Orders still waiting for an online payment, read again from the provider (the
+   * PaymentReconciler runs this every few minutes). Ones paid without the guest coming back
+   * are placed; failed and expired ones are marked so.
+   */
+  async reconcileUnpaid(): Promise<{ checked: number; paid: number }> {
+    const now = Date.now();
+    const waiting = await this.orderModel
+      .find({
+        status: 'awaiting_payment',
+        'payment.chargeId': { $exists: true, $ne: '' },
+        // a failed attempt waits for the guest to try again
+        'payment.status': { $ne: 'failed' },
+        // give the guest a couple of minutes on the payment page first
+        updatedAt: { $lt: new Date(now - 2 * 60_000) },
+        createdAt: { $gt: new Date(now - 2 * 24 * 60 * 60_000) },
+      })
+      .select('+checksum')
+      .sort({ createdAt: 1 })
+      .limit(50)
+      .lean<OrderRow[]>();
+
+    let paid = 0;
+    for (const order of waiting) {
+      const payment = await this.gateway
+        .check(order.payment.chargeId!)
+        .catch(() => null);
+      if (!payment) continue;
+      if (payment.status === 'paid') paid++;
+      await this.applyPayment(order, payment);
+    }
+    return { checked: waiting.length, paid };
   }
 
   /** The provider's record → the order. Safe to run any number of times, from any path. */

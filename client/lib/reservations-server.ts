@@ -24,7 +24,7 @@ export async function getAvailability(): Promise<ApiResult<Availability>> {
     return {
       ok: false,
       status: 0,
-      message: "Set API_URL (e.g. http://localhost:4000/api/v1).",
+      message: "Set API_URL (e.g. http://localhost:8000/api/v1).",
     };
   try {
     const response = await fetch(`${base}/reservations/availability`, {

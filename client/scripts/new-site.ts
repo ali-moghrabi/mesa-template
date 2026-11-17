@@ -436,6 +436,8 @@ Site: \`${slug}\` · Website: ${webUrl} · API: ${apiUrl}
 ## 1. Code
 - [ ] Put their logo and photos in \`client/sites/${slug}/public/\` and point config.json at them (\`"site/…"\`)
 - [ ] Preview locally: \`MESA_SITE=${slug} npm run dev\`
+- [ ] Read every page with the owner: numbers, ratings, awards, "since…" years and quotes must be theirs and true (stats stay hidden until they give real ones)
+- [ ] No photo shows another brand's logo or name (newspapers, drinks, packaging)
 - [ ] Commit and push \`client/sites/${slug}/\` (never \`.private/\`)
 
 ## 2. API on Render

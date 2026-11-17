@@ -257,6 +257,7 @@ OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ 'payment.chargeId': 1 }, { sparse: true });
 OrderSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+OrderSchema.index({ 'lines.image': 1 }, { sparse: true });
 
 @Schema({ collection: 'counters', versionKey: false })
 export class Counter {

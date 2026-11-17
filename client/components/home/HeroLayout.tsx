@@ -134,6 +134,7 @@ async function HeroLayout({
                 maxPartySize={business.reservations.maxPartySize}
                 advanceDays={business.reservations.advanceDays}
                 timezone={business.timezone}
+                hours={hours}
                 className="sm:flex-1"
               />
             ) : (

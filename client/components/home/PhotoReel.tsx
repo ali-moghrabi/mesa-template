@@ -122,6 +122,8 @@ function Header({
   );
 }
 
+const TWO_ROWS_FROM = 10;
+
 function Reel({
   id,
   header,
@@ -131,10 +133,15 @@ function Reel({
   header: ReactNode;
   photos: PublicGalleryPhoto[];
 }) {
-  const rows = [
-    photos.filter((_, i) => i % 2 === 0),
-    photos.filter((_, i) => i % 2 === 1),
-  ];
+  // Two rows only when each gets enough different photos; with fewer, a second row
+  // shows the same two or three pictures over and over
+  const rows =
+    photos.length >= TWO_ROWS_FROM
+      ? [
+          photos.filter((_, i) => i % 2 === 0),
+          photos.filter((_, i) => i % 2 === 1),
+        ]
+      : [photos];
   return (
     <section
       id={id}
