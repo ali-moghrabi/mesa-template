@@ -354,6 +354,7 @@ export class TwoFactorService {
           mfaPendingAt: 1,
           mfaFailures: 1,
           mfaLockedUntil: 1,
+          twoFactorPrompt: 1,
         },
       },
     );
@@ -361,10 +362,6 @@ export class TwoFactorService {
     return recoveryCodes;
   }
 
-  /**
-   * Accepts an authenticator code or one backup code, and uses it up. Atomic: a code works
-   * once, even if it's sent twice at the same moment.
-   */
   private async useCode(user: MfaRow, input: string): Promise<boolean> {
     if (!user.mfaEnabled || !user.mfaSecret) return false;
     if (cleanTotp(input)) {

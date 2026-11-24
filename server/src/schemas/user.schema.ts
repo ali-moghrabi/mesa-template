@@ -58,6 +58,9 @@ export class User {
   @Prop({ type: Date })
   mfaEnabledAt?: Date;
 
+  @Prop({ type: Boolean, default: undefined })
+  twoFactorPrompt?: boolean;
+
   @Prop({ type: String, select: false })
   mfaSecret?: string;
 

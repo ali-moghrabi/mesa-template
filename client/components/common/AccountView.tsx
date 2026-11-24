@@ -101,6 +101,8 @@ type Props = {
   team: { roleLabel: string } | null;
   brandName?: string;
   setupTwoFactor?: boolean;
+  /** Came from the "turn on two-step sign-in?" suggestion: point at the section */
+  guideTwoFactor?: boolean;
 };
 
 class FormFailure extends Error {
@@ -129,6 +131,7 @@ export function AccountView({
   team,
   brandName = "Account",
   setupTwoFactor = false,
+  guideTwoFactor = false,
 }: Props) {
   const twoFactor: TwoFactorState = account.twoFactor ?? {
     enabled: false,
@@ -311,6 +314,7 @@ export function AccountView({
               hasPassword={account.hasPassword}
               brandName={brandName}
               autoStart={setupTwoFactor && twoFactorNeeded}
+              guide={guideTwoFactor}
             />
             <DevicesSection lastSignIn={lastSignIn} />
             {(features.reservations || features.ordering) && (
@@ -335,6 +339,7 @@ function Section({
   children,
   footer,
   tone,
+  highlight,
 }: {
   id: string;
   title: string;
@@ -342,6 +347,8 @@ function Section({
   children?: ReactNode;
   footer?: ReactNode;
   tone?: "danger";
+  /** Draws attention to the section (the visitor was sent here for it) */
+  highlight?: boolean;
 }) {
   return (
     <section
@@ -349,8 +356,9 @@ function Section({
       data-account-section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "scroll-mt-[calc(var(--nav-height,4.5rem)+4.5rem)] overflow-hidden rounded-[calc(var(--radius,0.75rem)*1.8)] border bg-background lg:scroll-mt-[calc(var(--nav-height,4.5rem)+2rem)]",
+        "scroll-mt-[calc(var(--nav-height,4.5rem)+4.5rem)] overflow-hidden rounded-[calc(var(--radius,0.75rem)*1.8)] border bg-background transition-shadow duration-700 lg:scroll-mt-[calc(var(--nav-height,4.5rem)+2rem)]",
         tone === "danger" ? "border-destructive/30" : "border-foreground/10",
+        highlight && "border-primary/40 ring-4 ring-primary/15",
       )}
     >
       <div className="px-5 pt-5 sm:px-7 sm:pt-6">
@@ -1356,12 +1364,15 @@ function TwoFactorSection({
   hasPassword,
   brandName,
   autoStart,
+  guide = false,
 }: {
   state: TwoFactorState;
   hasPassword: boolean;
   brandName: string;
   /** Came from the admin panel, which needs it: open the setup right away */
   autoStart: boolean;
+  /** Came from the suggestion after signing up: scroll here and show the steps */
+  guide?: boolean;
 }) {
   const router = useRouter();
   const { syncSession } = useSessionRefresh();
@@ -1394,6 +1405,18 @@ function TwoFactorSection({
       begin(undefined);
     }
   }, [autoStart, state.enabled, begin]);
+
+  // Sent here from the suggestion: bring the section into view (the page may have scrolled
+  // to the top on navigation) and keep it highlighted until it's set up
+  useEffect(() => {
+    if (!guide || state.enabled) return;
+    const frame = requestAnimationFrame(() =>
+      document
+        .getElementById("two-step")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [guide, state.enabled]);
 
   const enable = useMutation({
     mutationFn: (value: string) => unwrap(enableTwoFactor(value)),
@@ -1452,6 +1475,7 @@ function TwoFactorSection({
       id="two-step"
       title="Two-step sign-in"
       description="After your password, you also enter a 6-digit code from an authenticator app on your phone. Someone who learns your password still can't get in."
+      highlight={guide && !state.enabled && !panel}
     >
       {needed && !panel && (
         <div
@@ -1640,8 +1664,8 @@ function TwoFactorSection({
             <div>
               <p className="font-semibold">Off</p>
               <p className="text-sm text-foreground/60">
-                Free authenticator apps: Google Authenticator, Microsoft
-                Authenticator, 2FAS.
+                Recommended: your account stays safe even if your password
+                leaks.
               </p>
             </div>
           </div>
@@ -1658,6 +1682,8 @@ function TwoFactorSection({
           </Button>
         </div>
       )}
+
+      {!state.enabled && !panel && <TwoFactorHowTo />}
 
       <CodeDialog
         open={ask === "move"}
@@ -1705,6 +1731,61 @@ function TwoFactorSection({
         }}
       />
     </Section>
+  );
+}
+
+/** The steps, shown while two-step sign-in is off */
+function TwoFactorHowTo() {
+  const steps: { title: string; text: ReactNode }[] = [
+    {
+      title: "Get an authenticator app",
+      text: "Install a free one on your phone: Google Authenticator, Microsoft Authenticator or 2FAS.",
+    },
+    {
+      title: "Scan the QR code",
+      text: (
+        <>
+          Press <strong className="font-semibold">Set up</strong>, then scan the
+          code with the app. No camera? Type the key shown under it.
+        </>
+      ),
+    },
+    {
+      title: "Enter the 6-digit code",
+      text: "Type the code the app shows to turn it on. It changes every 30 seconds.",
+    },
+    {
+      title: "Save your backup codes",
+      text: "Keep them somewhere safe: each one signs you in once if you lose your phone.",
+    },
+  ];
+  return (
+    <div className="mt-6 rounded-2xl border border-foreground/10 bg-foreground/2.5 p-5 sm:p-6">
+      <p className="text-sm font-semibold">How to turn it on</p>
+      <ol className="mt-4 grid gap-4 sm:grid-cols-2">
+        {steps.map((step, i) => (
+          <li key={step.title} className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/12 text-sm font-semibold text-primary"
+            >
+              {i + 1}
+            </span>
+            <div>
+              <p className="text-[15px] font-medium">{step.title}</p>
+              <p className="mt-0.5 text-sm text-pretty text-foreground/60">
+                {step.text}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-5 text-sm text-pretty text-foreground/60">
+        After that, signing in asks for a code from the app. You can trust your
+        own devices so they only ask every 30 days, and turn it off here at any
+        time.
+      </p>
+    </div>
   );
 }
 

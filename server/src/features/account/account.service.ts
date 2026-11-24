@@ -151,8 +151,6 @@ export class AccountService {
       { _id: row._id },
       { $set: { [PASSWORD_FIELD]: hash } },
     );
-    // Same as a reset, minus this device: other sessions end, trusted browsers must show a
-    // code again, and a sign-in waiting for its code can't be finished
     await Promise.all([
       this.sessionModel.deleteMany({
         userId: row._id,
@@ -193,6 +191,14 @@ export class AccountService {
 
   async forgetTrustedDevices(userId: string): Promise<{ ok: true }> {
     await this.twoFactor.forgetDevices(userId);
+    return { ok: true };
+  }
+
+  async twoFactorPromptSeen(userId: string): Promise<{ ok: true }> {
+    await this.userModel.updateOne(
+      { _id: userId },
+      { $unset: { twoFactorPrompt: 1 } },
+    );
     return { ok: true };
   }
 

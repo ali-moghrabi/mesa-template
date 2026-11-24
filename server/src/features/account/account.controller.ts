@@ -132,6 +132,13 @@ export class AccountController {
     return this.account.forgetTrustedDevices(me.id);
   }
 
+  /** POST /api/v1/account/2fa/prompt-seen → the "turn on two-step sign-in?" suggestion was answered */
+  @Post('2fa/prompt-seen')
+  @HttpCode(HttpStatus.OK)
+  twoFactorPromptSeen(@CurrentUser() me: CurrentActor) {
+    return this.account.twoFactorPromptSeen(me.id);
+  }
+
   /** POST /api/v1/account/sign-out-everywhere → every session ends, this one too */
   @Post('sign-out-everywhere')
   @HttpCode(HttpStatus.OK)

@@ -9,9 +9,7 @@ export function mfaRequiredRoles(): readonly Role[] {
   return raw
     .split(',')
     .map((r) => r.trim())
-    .filter((r): r is Role =>
-      (['customer', ...TEAM_ROLES] as string[]).includes(r),
-    );
+    .filter((r): r is Role => (TEAM_ROLES as string[]).includes(r));
 }
 
 export const mfaRequiredFor = (role: Role | undefined) =>

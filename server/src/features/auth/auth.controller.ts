@@ -84,11 +84,6 @@ export class AuthController {
     return this.signInResponse(res, result, 'User Logged successfully');
   }
 
-  /**
-   * POST /api/v1/auth/google { code } → the same cookies as /login.
-   * The code comes from Google's sign-in popup on the website. The X-Requested-With header is
-   * required (Google's advice for popup codes): a plain cross-site form can't send it.
-   */
   @Post('google')
   @HttpCode(201)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
@@ -218,12 +213,16 @@ export class AuthController {
   status(@User() user: IUser) {
     const doc = user as unknown as { toJSON?: () => Record<string, unknown> };
     const plain = (doc.toJSON ? doc.toJSON() : user) as Record<string, unknown>;
+    const mfaEnabled = plain.mfaEnabled === true;
+    const mfaRequired = mfaRequiredFor(
+      plain.role as Parameters<typeof mfaRequiredFor>[0],
+    );
     return {
       ...plain,
-      mfaEnabled: plain.mfaEnabled === true,
-      mfaRequired: mfaRequiredFor(
-        plain.role as Parameters<typeof mfaRequiredFor>[0],
-      ),
+      mfaEnabled,
+      mfaRequired,
+      twoFactorPrompt:
+        plain.twoFactorPrompt === true && !mfaEnabled && !mfaRequired,
     };
   }
 

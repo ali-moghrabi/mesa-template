@@ -133,6 +133,7 @@ export class AuthService {
         username,
         email,
         password: hashed,
+        twoFactorPrompt: true,
       });
       userId = user._id;
     } catch (error) {
@@ -394,6 +395,7 @@ export class AuthService {
           googleId: profile.sub,
           isEmailVerified: true,
           emailVerifiedAt: new Date(),
+          twoFactorPrompt: true,
         });
       } catch (error) {
         if (!isDuplicateKeyError(error)) throw error;

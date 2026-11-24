@@ -275,6 +275,17 @@ export async function newRecoveryCodes(
   );
 }
 
+export async function dismissTwoFactorPrompt(): Promise<
+  ApiResult<{ ok: true }>
+> {
+  await requireUser();
+  const result = await adminFetch<{ ok: true }>("/account/2fa/prompt-seen", {
+    method: "POST",
+  });
+  if (result.ok) await refetchSessionCookie();
+  return result;
+}
+
 export async function forgetTrustedDevices(): Promise<ApiResult<{ ok: true }>> {
   await requireUser();
   const result = await adminFetch<{ ok: true }>("/account/2fa/forget-devices", {

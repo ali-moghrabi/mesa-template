@@ -7,6 +7,9 @@ interface IUser {
   phone: string;
   isEmailVerified: boolean;
   role: "customer" | "staff" | "manager" | "admin";
+  mfaEnabled?: boolean;
+  mfaRequired?: boolean;
+  twoFactorPrompt?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

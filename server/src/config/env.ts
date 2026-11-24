@@ -74,6 +74,10 @@ export function validateEnv(config: Record<string, unknown>): Env {
   }
   const env = result.data;
   if (env.NODE_ENV === 'production') {
+    if (/(^|,)\s*customer\s*(,|$)/i.test(env.MFA_REQUIRED_ROLES ?? ''))
+      console.warn(
+        '[env] MFA_REQUIRED_ROLES lists "customer": ignored. Guests choose two-step sign-in themselves in their account settings.',
+      );
     if (env.MFA_REQUIRED_ROLES?.trim().toLowerCase() === 'none')
       console.warn(
         '[env] MFA_REQUIRED_ROLES=none: the admin panel opens without two-step sign-in. Only use this for a public demo.',

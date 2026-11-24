@@ -23,10 +23,10 @@ const ROLE_LABELS: Record<string, string> = {
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string }>;
+  searchParams: Promise<{ setup?: string; twofa?: string }>;
 }) {
   await requireUser();
-  const { setup } = await searchParams;
+  const { setup, twofa } = await searchParams;
   const { features, business, brand } = getConfig();
   const result = await adminFetch<Account>("/account");
 
@@ -87,6 +87,7 @@ export default async function AccountPage({
         lastSignIn={lastSignIn}
         brandName={brand.name}
         setupTwoFactor={setup === "2fa"}
+        guideTwoFactor={twofa === "guide"}
         features={{
           reservations: features?.reservations === true,
           ordering: features?.onlineOrdering === true,
